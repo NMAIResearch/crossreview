@@ -80,7 +80,7 @@
     const rows=inOrder(all.filter(eligible),posted).filter(r=>Number.isSafeInteger(r.number)&&r.number>0);
     if(!rows.length) {
       if(!all.length) el.replaceChildren('Nothing waiting. Be the first to submit.');
-      else el.replaceChildren(paragraph(`${all.length} ${all.length===1?'submission is':'submissions are'} still being checked or ${all.length===1?'needs':'need'} changes. `,link('See on GitHub',allOpen(repo))));
+      else el.replaceChildren(paragraph(`${all.length} ${all.length===1?'submission is':'submissions are'} not ready yet. `,link('See on GitHub',allOpen(repo))));
       return;
     }
     const list=document.createElement('ul');

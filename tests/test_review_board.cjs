@@ -71,8 +71,8 @@ test('reviews that cannot be loaded are not shown as none',async()=>{
 });
 test('submissions that are not ready are counted, not hidden',async()=>{
   const pending=[...clear,{name:'credit-pending'}];
-  assert.equal((await show({submission:[sub(1,{labels:pending}),sub(2,{labels:names('submission','precheck-failed')})]})).open.textContent,'2 submissions are still being checked or need changes. See on GitHub');
-  assert.equal((await show({submission:[sub(1,{labels:pending})]})).open.textContent,'1 submission is still being checked or needs changes. See on GitHub');
+  assert.equal((await show({submission:[sub(1,{labels:pending}),sub(2,{labels:names('submission','precheck-passed','needs-review-credit')})]})).open.textContent,'2 submissions are not ready yet. See on GitHub');
+  assert.equal((await show({submission:[sub(1,{labels:pending})]})).open.textContent,'1 submission is not ready yet. See on GitHub');
   assert.equal((await show({})).open.textContent,'Nothing waiting. Be the first to submit.');
 });
 test('more than twelve: the oldest are shown and the rest are counted',async()=>{
