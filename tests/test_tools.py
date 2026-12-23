@@ -34,6 +34,8 @@ CLEAN = {"README.md": "# Demo\n", "LICENSE": "MIT\n", "app.py": "print('hi')\n",
 
 
 AWS = "AKIA" + "ABCDEFGHIJKLMNOP"
+HEADER = "-----BEGIN PRIVATE " + "KEY-----"
+KEY_TEXT = "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF" * 2 + "\n"  # made up
 
 
 class PrecheckTests(unittest.TestCase):
@@ -97,7 +99,7 @@ class PrecheckTests(unittest.TestCase):
                 self.assertTrue(any("environment file" in f for f in self.run_check(dict(CLEAN, **{name: "A=b\n"}))["failures"]))
 
     def test_keys_are_found_where_they_often_leak(self):
-        block = "-----BEGIN PRIVATE " + "KEY-----\nabc\n"
+        block = f"{HEADER}\n{KEY_TEXT}"
         for name, text in (("dist/app.js", AWS), ("build/config.py", AWS), ("analysis.ipynb", AWS), ("data.csv", AWS),
                            ("server.pem", block), ("server.key", block), ("id_rsa", block),
                            ("a.py", "t = 'github_pat_" + "11ABCDEFG0" * 6 + "'\n")):
@@ -112,16 +114,44 @@ class PrecheckTests(unittest.TestCase):
                             ("OpenAI-style key", "sk-" + mixed), ("OpenAI-style key", "sk-proj-" + mixed[:20] + "-_" + mixed),
                             ("OpenAI-style key", "sk-" + "0f1e2d3c" * 4), ("Anthropic key", "sk-ant-api03-" + mixed),
                             ("Google API key", "AIza" + mixed[:35]), ("Slack token", "xoxb-" + "1234567890-" + mixed[:12]),
-                            ("private key block", "-----BEGIN OPENSSH PRIVATE " + "KEY-----")):
+                            ("private key block", HEADER.replace("PRIVATE", "OPENSSH PRIVATE") + "\n" + KEY_TEXT)):
             with self.subTest(label=label, text=text[:9]):
                 self.assertIn(label, precheck.keys_in(f"k = '{text}'"))
 
+    def test_a_private_key_needs_key_text_after_its_header(self):
+        # Changed rule, 23 December 2026: the header alone was a failure. Programs that read keys hold that line too.
+        rsa = HEADER.replace("PRIVATE", "RSA PRIVATE")
+        for name, text in (("line break", f"{HEADER}\n{KEY_TEXT}"), ("Windows line break", f"{HEADER}\r\n{KEY_TEXT}"),
+                           ("written line break", f'K="{HEADER}\\n{KEY_TEXT}"'), ("indented", f"key: |\n    {HEADER}\n    {KEY_TEXT}"),
+                           ("joined text", f'"{HEADER}\\n" +\n  "{KEY_TEXT}'), ("notebook", json.dumps([HEADER + "\n", KEY_TEXT], indent=1)),
+                           ("locked", f"{rsa}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,{'0A1B2C3D' * 4}\n\n{KEY_TEXT}"),
+                           ("after a program line", f"if(k.indexOf('{HEADER}')!==0)throw 1;k='{HEADER}\\n{KEY_TEXT}'")):
+            with self.subTest(name=name):
+                self.assertEqual(precheck.keys_in(text), ["private key block"])
+        footer, letters = HEADER.replace("BEGIN", "END"), "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        for name, text in (("header alone", HEADER), ("program line", f"if(e.indexOf('{HEADER}')!==0)throw new TypeError('no')"),
+                           ("program line near an alphabet", f"if(e.indexOf('{HEADER}')!==0)throw 1;var a='{letters}'"),
+                           ("header and footer near an alphabet", f"var b='{HEADER}',c='{footer}',a='{letters}'"),
+                           ("filler", f'K="{HEADER}\\nYOUR_KEY\\n{footer}\\n"'), ("row of x", f"{HEADER}\n{'x' * 64}\n{footer}")):
+            with self.subTest(name=name):
+                self.assertEqual(precheck.keys_in(text), [])
+                for file in ("dist/index.js", ".env.example"):
+                    self.assertEqual(self.run_check(dict(CLEAN, **{file: text}))["failures"], [])
+
     def test_fillers_and_page_names_are_not_keys(self):
         for text in ("sk-" + "x" * 40, "sk-proj-" + "x" * 40, "ghp_" + "x" * 36, "AKIA" + "X" * 16, "AKIA" + "IOSFODNN7EXAMPLE",
-                     "https://example.com/sk-some-long-page-title-about-memory-chips-2026", "sk-put-your-own-api-key-here-before-you-start"):
+                     "https://example.com/sk-some-long-page-title-about-memory-chips-2026", "sk-put-your-own-api-key-here-before-you-start",
+                     "xoxb-your-token-here", "xoxb-your-bot-token", "xoxb-" + "x" * 12 + "-" + "x" * 24,
+                     "sk-ant-api03-your-anthropic-api-key-here"):
             with self.subTest(text=text):
                 self.assertEqual(precheck.keys_in(text), [])
         self.assertEqual(precheck.keys_in("sk-" + "x" * 40 + "\nAKIA" + "X" * 16 + "\n" + AWS), ["AWS access key"])
+
+    def test_long_runs_of_prefixes_do_not_stall_the_check(self):
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import precheck; "
+                "[precheck.keys_in(p * (precheck.MAX_SCAN_BYTES // len(p))) for p in "
+                "('sk-', 'sk-ant-', 'xoxb-', '-----BEGIN PRIVATE ' + 'KEY-----', '-----BEGIN PRIVATE ' + 'KEY-----' + ' ' * 300)]")
+        subprocess.run([sys.executable, "-B", "-c", code, str(ROOT / "tools")], check=True, timeout=30)
 
     def test_generated_folders_and_data_are_searched_only_for_keys(self):
         result = self.run_check(dict(CLEAN, **{"dist/bundle.json": "{not json}", "build/old.py": "def broken(:\n",
