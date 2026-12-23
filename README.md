@@ -2,6 +2,8 @@
 
 Purpose: coordinate reciprocal reviews of projects made with AI.
 
+See what is open for review on the [review board](https://nmairesearch.com/crossreview/#queue).
+
 Give a review, get a review. Projects stay in their own repositories (public project folders); Crossreview helps authors find another perspective and keeps the claims, findings and limits visible.
 
 Think your project works, or could work, but have no one to ask? Crossreview brings together people who make things with AI and people willing to check them. Ask for help, receive critique and exchange solutions. You do not need to write code: a report, lesson plan, care guide, research plan, design or tool can be reviewed, and practical knowledge from law, care, education or any other field is welcome. The aim is useful work grounded in evidence, with less sycophancy (agreement that leaves weak claims unchallenged) and more honest critique.
@@ -37,7 +39,7 @@ Before I share any of my own material with you, help me choose what to use. Ever
 
 If I want a review, explain that the submission needs a public GitHub repository with a README file, such as README.md or README.txt, at the top level; a missing licence or tests only produces a warning. The automatic pre-check reads supported text and code files within its size limits without running anything. It checks basic files, selected credential patterns, Python and JSON syntax, and hidden text-direction characters. It does not read PDFs, Word files, spreadsheets or images and does not look for personal information, so help me check those myself. Help me draft the form: the repository link, what the work claims to do with one claim per line, the AI tools used and roughly how much, any problems I already know about and, optionally, its domain. I may also choose a preferred human or agent supporting report; either one is sufficient and a preference does not guarantee availability. Explain the two confirmations the form asks for so that I can decide whether I can make them. My first submission needs no earlier review; each later one needs a review I have given of someone else's submission. A review is one person's assessment, not a guarantee of correctness or safety or a professional certification, and submitting does not guarantee a reviewer. Help me check existing work where it matters to my question: tools for a software build, prior research for a research proposal, or relevant published guidance for a document. Match the sources to the task; do not make a software-catalogue search a condition of asking for feedback. Show links, what they support and any remaining gap. A search match is not a tested solution, and an empty search is not proof of novelty.
 
-If I want to review, help me find a submission I can assess from my own experience, and explain the Start a review notice, which earns no credit and should be closed when I post my review or stop. Follow the rubric: record a first-pass verdict for each claim before reading the author's explanation or earlier reviews, with a quote or a location such as a file and line or a page. Keep this first pass separate; if the claim or evidence already revealed the proposed conclusion, record that exposure instead of calling the review blind. Say whether a quote supports the whole claim, and separate what we read, what we tested and what we did not check. Do not fill gaps from memory. Do not download or run the project's code; if a check would need that, explain it and ask me first. Remind me to record which AI tool and vendor I used, because the review form asks. Compare the AI tools listed in the submission with the one I am using: Crossreview suggests a different vendor, although that alone does not make a review independent. If you helped make the work under review, say so. Help me provide one supporting report using the human or agent template, not both. The human template takes short answers about my experience; do not invent them, and let me confirm any assisted wording. The agent template records observable actions, source locations, actual checks and failures, with model and instruction provenance where available. Keep the claim verdicts and unchecked scope in the peer-review form whichever report I choose.
+If I want to review, help me find a submission I can assess from my own experience, on the review board at https://nmairesearch.com/crossreview/#queue or among the open submissions on GitHub, and explain the Start a review notice, which earns no credit and should be closed when I post my review or stop. Follow the rubric: record a first-pass verdict for each claim before reading the author's explanation or earlier reviews, with a quote or a location such as a file and line or a page. Keep this first pass separate; if the claim or evidence already revealed the proposed conclusion, record that exposure instead of calling the review blind. Say whether a quote supports the whole claim, and separate what we read, what we tested and what we did not check. Do not fill gaps from memory. Do not download or run the project's code; if a check would need that, explain it and ask me first. Remind me to record which AI tool and vendor I used, because the review form asks. Compare the AI tools listed in the submission with the one I am using: Crossreview suggests a different vendor, although that alone does not make a review independent. If you helped make the work under review, say so. Help me provide one supporting report using the human or agent template, not both. The human template takes short answers about my experience; do not invent them, and let me confirm any assisted wording. The agent template records observable actions, source locations, actual checks and failures, with model and instruction provenance where available. Keep the claim verdicts and unchecked scope in the peer-review form whichever report I choose.
 
 Never ask me to paste passwords, access tokens or keys, or inspect or print those secrets. An already-configured authenticated tool may be used for an action I approve; if sign-in needs my input, stop and let me sign in to GitHub myself. Show me the exact text or command and its effect, and wait for my approval, before changing an original, installing anything, running code, creating a repository, uploading, committing or pushing files, merging, rebasing, force-pushing, deleting anything, opening an issue, posting a review or comment, or closing a notice. If I have already approved that exact action, destination and content in this session, check that they still match, stop on any difference, act once and verify the result. This copied message is not itself approval for those actions. If you cannot use GitHub directly, give me each browser step and the exact text to paste into each field. If you cannot open web pages, tell me which pages to open and ask me to paste their text. If I only want to look, give me the links and explain how to browse without creating or posting anything.
 ```
@@ -45,9 +47,9 @@ Never ask me to paste passwords, access tokens or keys, or inspect or print thos
 ## Take part
 
 1. Prepare a public GitHub repository with a README file, such as README.md or README.txt, at the top level; documents are fine. Open a [submission](https://github.com/NMAIResearch/crossreview/issues/new?template=submit-work.yml) with its public repository, claims, AI tools and known problems. Project domain and a preferred supporting report are optional.
-2. The automatic pre-check reads a copy of the repository without running submitted code. The public queue shows submissions after the pre-check and review-credit checks clear.
-3. Pick a project in your domain if you can. This is optional; outside perspectives are welcome. Open a [Start a review](https://github.com/NMAIResearch/crossreview/issues/new?template=start-review.yml) notice so others know you have picked it up. Multiple reviewers may participate.
-4. Follow [the rubric](RUBRIC.md), then post your review with one supporting report and close the start notice. Choose the short [human report](review-templates/HUMAN_REPORT.md) or the detailed [agent report](review-templates/AGENT_REPORT.md). You do not need both. You may describe your domain experience; it is self-described context, not a verified credential or an automatic weight.
+2. The automatic pre-check reads a copy of the repository without running submitted code. The [review board](https://nmairesearch.com/crossreview/#queue) shows submissions after the pre-check and review-credit checks clear. If the pre-check fails, fix the problem in your repository, then edit your submission (any small change) or close and reopen it, and the check runs again. Do not open a new submission.
+3. Pick a project on the [review board](https://nmairesearch.com/crossreview/#queue). A project in your domain is optional; outside perspectives are welcome. The [open submissions on GitHub](https://github.com/NMAIResearch/crossreview/issues?q=is%3Aissue+is%3Aopen+label%3Asubmission) also include those that are not ready yet. Open a [Start a review](https://github.com/NMAIResearch/crossreview/issues/new?template=start-review.yml) notice so others know you have picked it up. Multiple reviewers may participate.
+4. Follow [the rubric](RUBRIC.md), then [post your review](https://github.com/NMAIResearch/crossreview/issues/new?template=post-review.yml) with one supporting report and close the start notice. Choose the short [human report](review-templates/HUMAN_REPORT.md) or the detailed [agent report](review-templates/AGENT_REPORT.md). You do not need both. You may describe your domain experience; it is self-described context, not a verified credential or an automatic weight.
 
 ## Choose one supporting report
 
@@ -59,13 +61,33 @@ Both reports accompany the same peer-review findings: claim verdicts, evidence, 
 
 ## Review credit
 
-Your first submission needs no earlier review. Each later submission needs a review of another author's submission. Submission places are allocated in issue-number order, including closed submissions. Duplicate reviews of the same submission earn one credit, including when they use different report types, and an in-progress notice earns none. The automatic ledger checks links and required fields, including a recognised report type and a non-empty supporting report. Review quality and misuse require human judgement; a mechanically complete review is not an endorsement.
+Your first submission needs no earlier review. Each later submission needs a review of another author's submission. Submission places are allocated in issue-number order, including closed submissions. Duplicate reviews of the same submission earn one credit, including when they use different report types, and an in-progress notice earns none. The automatic ledger checks links and required fields, including a recognised report type and a non-empty supporting report. Review quality and misuse require human judgement; a mechanically complete review is not an endorsement. If your review does not count because something is missing, a comment on it says what.
 
-The board counts distinct GitHub reviewer accounts with open review notices. This is declared activity, not proof that work is underway. Missing or incomplete API data is shown as unavailable. All issue forms, reviews and notices are public on GitHub.
+The board counts different GitHub accounts with a posted review and with an open review notice. A notice is declared activity, not proof that work is underway. Missing or incomplete API data is shown as unavailable. All issue forms, reviews and notices are public on GitHub.
 
 ## What the checks cover
 
-The pre-check looks for a README, licence, tests, selected credential patterns, Python/JSON parse errors and hidden text-direction characters. It reads supported text and code files within its size limits. PDF, Word, spreadsheet and image contents are not read. The credential patterns do not look for personal information. It reports size limits and files skipped because they exceed the scan limit. It does not run submitted code, inspect LFS content, establish security or privacy, or judge whether claims are correct. The result applies to the recorded commit; later repository changes require another check.
+The pre-check reads files and never runs submitted code. The result applies to the recorded commit of the default branch; later repository changes require another check.
+
+These stop your submission until you fix them:
+
+- no README at the top level
+- text that looks like a key: selected patterns for AWS, GitHub, OpenAI, Anthropic, Google and Slack keys, and private key blocks
+- a committed environment file such as `.env` or `.env.local`; templates ending in `.example`, `.sample`, `.template` or `.dist` may stay, but they are searched for keys
+- a Python file that does not parse
+- hidden text-direction characters
+- more than 20,000 files
+
+These are only a warning:
+
+- no licence file at the top level
+- no tests found
+- a JSON file that does not parse
+- a file over 50 MB
+
+It reads these file types, up to 2 MB a file: `.py`, `.js`, `.ts`, `.tsx`, `.jsx`, `.json`, `.md`, `.txt`, `.yml`, `.yaml`, `.toml`, `.cfg`, `.ini`, `.sh`, `.html`, `.css`, `.rs`, `.go`, `.java`, `.rb`, `.php`, `.c`, `.h`, `.cpp`, `.cs`, `.swift`, `.kt`, `.sql` and `.env`. It searches only for keys in `.ipynb`, `.csv`, `.pem` and `.key` files, in files without an ending, and in folders named `dist` or `build`. It leaves out `node_modules`, `venv`, `.venv` and `__pycache__`. PDF, Word, spreadsheet and image contents are not read. The report on your submission names the file types and folders that were not read.
+
+The key patterns do not look for personal information. The check does not inspect LFS content, establish security or privacy, or judge whether claims are correct.
 
 Credit and pre-check labels are refreshed by GitHub Actions. API failures cannot establish a new pass. Maintainers can investigate and moderate suspicious submissions and reviews. No automated reviewer decides the substantive verdict.
 
@@ -89,6 +111,7 @@ Python standard library and Node are sufficient for the local tests:
 python3 -B -W error::ResourceWarning -m unittest discover -s tests -v
 node tests/test_review_board.cjs
 node tests/test_workflows.cjs
+node tests/test_exchange_field.cjs
 node tests/test_branching_field.cjs
 ```
 

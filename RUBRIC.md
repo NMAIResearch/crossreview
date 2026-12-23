@@ -8,7 +8,7 @@ Use this for every review. It is short on purpose.
 
 Choosing something in your domain is encouraged, but optional. An outside perspective can be useful too. State what you can assess and what you cannot.
 
-Open a "Start a review" issue with the submission number so others can see who has picked it up. Multiple reviewers are welcome. Close that notice when you post your review or stop working on it; the notice itself earns no credit.
+You can find one on the [review board](https://nmairesearch.com/crossreview/#queue). Open a "Start a review" issue with the submission number so others can see who has picked it up. Multiple reviewers are welcome. Close that notice when you post your review or stop working on it; the notice itself earns no credit.
 
 You may describe your relevant domain experience in the review form. Readers can use that context when assessing your opinion, alongside the evidence and limits of the review. It is self-described, not a verified qualification or an automatic weight.
 
@@ -27,7 +27,7 @@ Use the [review steps](README.md#review-steps) for evidence, reproducibility, ex
 ## Before you read the author's explanation
 
 1. Open the repository and its sources first.
-2. For each claim listed in the submission, record your own finding before reading the author's reasoning, known issues or earlier reviews. Save that first pass as your first comment. If the claim or evidence already exposed the proposed conclusion, record that exposure; do not call the review blind.
+2. For each claim listed in the submission, record your own finding before reading the author's reasoning, known issues or earlier reviews. Save your first pass before you read on, then paste it unchanged into the First pass box of the [review form](https://github.com/NMAIResearch/crossreview/issues/new?template=post-review.yml). You may also post it as a comment on your Start a review notice, which puts a date on it. In the submission, read only as far as the claims. If the claim or evidence already exposed the proposed conclusion, record that exposure; do not call the review blind.
 3. Only then read the rest, and add anything that changes as a separate note.
 
 ## For each claim
