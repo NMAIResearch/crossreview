@@ -6,7 +6,7 @@ labels: ["review-in-progress"]
 body:
   - type: markdown
     attributes:
-      value: "Pick a project in your domain if you can; this is optional. This notice earns no review credit. Close it when you post your review or stop working on it."
+      value: "Pick a project on the [review board](https://nmairesearch.com/crossreview/#queue), in your domain if you can; this is optional. This notice earns no review credit. When you are done, [post your review](https://github.com/NMAIResearch/crossreview/issues/new?template=post-review.yml), then close this notice. Close it too if you stop working on it."
   - type: input
     id: submission
     attributes:

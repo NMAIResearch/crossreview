@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Tests for the static pre-check and the review-credit rule."""
 
+import html
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -249,6 +251,23 @@ class UrlTests(unittest.TestCase):
                 self.assertIsNone(reciprocity.parse_repo_url(form(address)))
         self.assertIsNone(reciprocity.parse_repo_url(""))
         self.assertIsNone(reciprocity.parse_repo_url(None))
+
+
+class WordsTests(unittest.TestCase):
+    def test_readme_lists_what_the_check_reads(self):
+        text = (ROOT / "README.md").read_text(encoding="utf-8").split("## What the checks cover")[1].split("\n## ")[0]
+        known = precheck.TEXT_SUFFIXES | precheck.KEYS_ONLY_SUFFIXES | precheck.SKIP_DIRS | precheck.BUILT_DIRS
+        for name in sorted((known | set(precheck.ENV_TEMPLATE_SUFFIXES)) - {"", ".git"}):
+            with self.subTest(name=name):
+                self.assertIn(f"`{name}`", text)
+        self.assertIn(f"{precheck.MAX_FILES:,} files", text)
+        self.assertIn(f"{precheck.MAX_FILE_BYTES >> 20} MB", text)
+        self.assertIn(f"{precheck.MAX_SCAN_BYTES >> 20} MB", text)
+
+    def test_the_message_for_an_ai_is_the_same_in_both_places(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8").split("```text\n")[1].split("\n```")[0]
+        page = re.search(r"<pre [^>]*>(.*?)</pre>", (ROOT / "docs/index.html").read_text(encoding="utf-8"), re.S).group(1)
+        self.assertEqual(html.unescape(page).strip(), readme.strip())
 
 
 if __name__ == "__main__":
