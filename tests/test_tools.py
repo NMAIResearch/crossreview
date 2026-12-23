@@ -121,19 +121,54 @@ class CreditTests(unittest.TestCase):
             reciprocity.credit_status(-1, 0)
 
 
+def form(address, domain="_No response_", claims="1. It works."):
+    return (f"### Project domain (optional)\n\n{domain}\n\n### Repository URL\n\n{address}\n\n"
+            f"### What it claims to do\n\n{claims}\n\n### Preferred supporting report (optional)\n\nEither report")
+
+
 class UrlTests(unittest.TestCase):
     def test_finds_repo_url_in_issue_form_body(self):
-        body = "### Repository URL\n\nhttps://github.com/some-user/my.project\n\n### What it claims"
-        self.assertEqual(reciprocity.parse_repo_url(body), "https://github.com/some-user/my.project")
+        self.assertEqual(reciprocity.parse_repo_url(form("https://github.com/some-user/my.project")),
+                         "https://github.com/some-user/my.project")
+        self.assertEqual(reciprocity.parse_repo_url(form("https://github.com/a/b").replace("\n", "\r\n")),
+                         "https://github.com/a/b")
 
     def test_strips_git_suffix(self):
-        self.assertEqual(reciprocity.parse_repo_url("https://github.com/a/b.git\n"), "https://github.com/a/b")
+        self.assertEqual(reciprocity.parse_repo_url(form("https://github.com/a/b.git")), "https://github.com/a/b")
+
+    def test_common_ways_to_paste_an_address_are_accepted(self):
+        for address in ("https://github.com/me/work/", "https://github.com/me/work/tree/main",
+                        "https://github.com/me/work/blob/main/README.md", "https://github.com/me/work?tab=readme-ov-file",
+                        "https://github.com/me/work#readme", "https://github.com/me/work.git/", "http://github.com/me/work",
+                        "https://www.github.com/me/work", "www.github.com/me/work", "github.com/me/work",
+                        "https://GitHub.com/me/work", "<https://github.com/me/work>",
+                        "https://github.com/me/work (see https://github.com/me/work/tree/main/docs"):
+            with self.subTest(address=address):
+                self.assertEqual(reciprocity.parse_repo_url(form(address)), "https://github.com/me/work")
+
+    def test_an_address_elsewhere_in_the_form_is_never_checked(self):
+        other = "https://github.com/other/library"
+        for address in ("https://github.com/me/work/tree/main", "https://github.com/me/work?tab=readme-ov-file"):
+            with self.subTest(address=address):
+                self.assertEqual(reciprocity.parse_repo_url(form(address, domain=other, claims="Like " + other)),
+                                 "https://github.com/me/work")
+        for address in ("_No response_", "", "https://gitlab.com/me/work", "my project"):
+            with self.subTest(address=address):
+                self.assertIsNone(reciprocity.parse_repo_url(form(address, domain=other, claims="Like " + other)))
+        self.assertIsNone(reciprocity.parse_repo_url("I made something like " + other))
+
+    def test_two_different_addresses_in_the_box_are_not_guessed(self):
+        self.assertIsNone(reciprocity.parse_repo_url(form("https://github.com/a/b https://github.com/c/d")))
+        self.assertIsNone(reciprocity.parse_repo_url(form("https://github.com/a/b;x https://github.com/c/d")))
 
     def test_rejects_non_github_and_shell_text(self):
-        self.assertIsNone(reciprocity.parse_repo_url("https://gitlab.com/a/b"))
-        self.assertIsNone(reciprocity.parse_repo_url("https://github.com/a/b;rm -rf /"))
-        self.assertIsNone(reciprocity.parse_repo_url("https://github.com/a/..\n"))
+        for address in ("https://gitlab.com/a/b", "https://github.com/a/b;rm -rf /", "https://github.com/a/..",
+                        "https://github.com/a/.git", "https://github.com/a", "https://github.com.example.com/a/b",
+                        "https://gist.github.com/a/b", "https://example.com/https://github.com/a/b"):
+            with self.subTest(address=address):
+                self.assertIsNone(reciprocity.parse_repo_url(form(address)))
         self.assertIsNone(reciprocity.parse_repo_url(""))
+        self.assertIsNone(reciprocity.parse_repo_url(None))
 
 
 if __name__ == "__main__":

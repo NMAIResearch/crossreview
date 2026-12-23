@@ -5,8 +5,11 @@ Library use: credit_status(submissions, reviews_given) and parse_repo_url(issue_
 
 Command use, inside a GitHub Action:
   reciprocity.py AUTHOR
+  reciprocity.py --ledger [UNCOUNTED_FILE]
 Reads GITHUB_REPOSITORY and GITHUB_TOKEN from the environment, counts the author's
-issues labelled "submission" and "review", and prints JSON with the decision.
+issues labelled "submission" and "review", and prints JSON with the decision. With
+--ledger it prints the decision for every author and, if a file is named, writes the
+open reviews that earn no credit there, each with what is missing.
 """
 
 import json
@@ -18,9 +21,18 @@ import urllib.request
 
 FREE_SUBMISSIONS = 1
 REPORT_TYPES = frozenset({"Human report", "Agent report"})
-REPO_URL_RE = re.compile(r"https://github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})(?:\.git)?/?(?=\s|$)")
+REPO_URL_RE = re.compile(r"(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})(?:[/?#]\S*)?",
+                         re.IGNORECASE)
 LOGIN_RE = re.compile(r"^[A-Za-z0-9-]{1,39}$")
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
+# The labels of each issue form, in form order; tests compare them with .github/ISSUE_TEMPLATE.
+SUBMISSION_FORM = ("Project domain (optional)", "Repository URL", "What it claims to do",
+                   "Preferred supporting report (optional)", "AI tools used",
+                   "Problems you already know about", "Terms")
+REVIEW_FORM = ("Submission issue number", "Your domain experience (optional)",
+               "First pass, before reading the author's explanation", "Blocking problems", "Other problems",
+               "After reading the author's explanation", "What you did not check", "Tools used",
+               "Supporting report type", "Supporting report")
 
 
 def credit_status(submissions, reviews_given, free=FREE_SUBMISSIONS):
@@ -34,32 +46,39 @@ def credit_status(submissions, reviews_given, free=FREE_SUBMISSIONS):
 
 
 def parse_repo_url(body):
-    """Return the first public GitHub repository URL in an issue body, or None."""
-    if not body:
-        return None
-    match = REPO_URL_RE.search(body)
-    if not match:
-        return None
-    owner, name = match.group(1), match.group(2)
-    if name.endswith(".git"):
-        name = name[:-4]
-    if name in {".", ".."}:
-        return None
-    return f"https://github.com/{owner}/{name}"
+    """Return https://github.com/OWNER/NAME from the form's Repository URL box, or None.
+
+    Only that box is read. Page endings such as /tree/main are cut off. An address that
+    cannot be read, or two different ones, give None: another repository is never guessed.
+    """
+    found = set()
+    for word in issue_field(body, "Repository URL").split():
+        if "github.com" not in word.lower():
+            continue
+        match = REPO_URL_RE.fullmatch(word.strip("<>"))
+        name = match.group(2).removesuffix(".git") if match else ""
+        if name in {"", ".", ".."}:
+            return None
+        found.add(f"https://github.com/{match.group(1)}/{name}")
+    return found.pop() if len(found) == 1 else None
 
 
-def issue_field(body, label, *, final=False):
-    """Read an issue-form field; final=True preserves all final-textarea content."""
-    sections = str(body or "").split("\n### ")
-    for index, section in enumerate(sections):
-        heading, separator, value = section.removeprefix("### ").partition("\n")
-        if separator and heading.strip() == label:
-            if final:
-                # The final textarea owns all remaining Markdown, including headings.
-                value = "\n### ".join([value, *sections[index + 1:]])
-            value = value.strip()
-            return "" if value == "_No response_" else value
-    return ""
+def issue_field(body, label):
+    """Read one issue-form field. Only the form's own headings, in form order, end a field.
+
+    A heading that would jump over boxes still to come is text that somebody wrote in a box.
+    """
+    form = SUBMISSION_FORM if label in SUBMISSION_FORM else REVIEW_FORM
+    rows = str(body or "").split("\n")
+    headings = [row[4:].strip() if row.startswith("### ") else None for row in rows]
+    position, lines = -1, []
+    for index, (row, heading) in enumerate(zip(rows, headings)):
+        if heading in form[position + 1:] and not set(form[position + 1:form.index(heading)]) & set(headings[index:]):
+            position = form.index(heading)
+        elif position >= 0 and form[position] == label:
+            lines.append(row)
+    value = "\n".join(lines).strip()
+    return "" if value == "_No response_" else value
 
 
 def labels_of(issue):
@@ -67,36 +86,75 @@ def labels_of(issue):
             for label in issue.get("labels", [])}
 
 
-def ledger(issues):
-    """Count distinct, linked reviews of other authors; content quality remains manual."""
-    submissions = {item["number"]: item for item in issues
-                   if "pull_request" not in item and "submission" in labels_of(item)}
-    authored, reviewed = {}, {}
-    for item in submissions.values():
-        author = item.get("user", {}).get("login", "").lower()
-        authored.setdefault(author, []).append(item["number"])
+def submission_number(value, repo=None):
+    """Read 12, #12 or a link to issue 12 of this repository; anything else gives None."""
+    patterns = [r"#?([1-9][0-9]{0,14})"]
+    if repo:
+        patterns.append(rf"(?:https?://)?(?:www\.)?github\.com/{re.escape(repo)}/issues/([1-9][0-9]{{0,14}})(?:[/?#]\S*)?")
+    for pattern in patterns:
+        match = re.fullmatch(pattern, value, re.IGNORECASE)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def review_target(item, submissions, repo=None):
+    """Return (submission number, None) for a review that counts, else (None, what is missing)."""
+    body = item.get("body")
+    number = submission_number(issue_field(body, "Submission issue number"), repo)
+    if number is None:
+        return None, 'The box "Submission issue number" needs one number, for example 12.'
+    if number not in submissions:
+        return None, f"There is no submission with the number {number}."
+    if submissions[number].get("user", {}).get("login", "").lower() == item.get("user", {}).get("login", "").lower():
+        return None, "It is about your own submission. Only a review of someone else's work counts."
+    for label in ("First pass, before reading the author's explanation", "What you did not check"):
+        if not issue_field(body, label):
+            return None, f'The box "{label}" is empty.'
+    if issue_field(body, "Supporting report type") not in REPORT_TYPES:
+        return None, 'The box "Supporting report type" needs Human report or Agent report.'
+    if not issue_field(body, "Supporting report"):
+        return None, 'The box "Supporting report" is empty.'
+    return number, None
+
+
+def submissions_of(issues):
+    return {item["number"]: item for item in issues
+            if "pull_request" not in item and "submission" in labels_of(item)}
+
+
+def reviews_of(issues):
+    """Yield posted reviews by people; notices, pull requests and bots are left out."""
     for item in issues:
         if "pull_request" in item or "review" not in labels_of(item) or "review-in-progress" in labels_of(item):
             continue
         user = item.get("user", {})
-        author = user.get("login", "").lower()
-        if user.get("type") == "Bot" or not LOGIN_RE.fullmatch(author):
-            continue
-        reference = issue_field(item.get("body"), "Submission issue number").removeprefix("#")
-        if not re.fullmatch(r"[1-9][0-9]{0,14}", reference):
-            continue
-        target = submissions.get(int(reference))
-        if not target or target.get("user", {}).get("login", "").lower() == author:
-            continue
-        if not issue_field(item.get("body"), "First pass, before reading the author's explanation"):
-            continue
-        if not issue_field(item.get("body"), "What you did not check"):
-            continue
-        if issue_field(item.get("body"), "Supporting report type") not in REPORT_TYPES:
-            continue
-        if not issue_field(item.get("body"), "Supporting report", final=True):
-            continue
-        reviewed.setdefault(author, set()).add(int(reference))
+        if user.get("type") != "Bot" and LOGIN_RE.fullmatch(user.get("login", "")):
+            yield item
+
+
+def uncounted(issues, repo=None):
+    """List open reviews that earn no credit because something is missing, with the reason."""
+    submissions = submissions_of(issues)
+    result = []
+    for item in reviews_of(issues):
+        reason = review_target(item, submissions, repo)[1]
+        if reason and item.get("state") == "open":
+            result.append({"number": item["number"], "reason": reason})
+    return result
+
+
+def ledger(issues, repo=None):
+    """Count distinct, linked reviews of other authors; content quality remains manual."""
+    submissions = submissions_of(issues)
+    authored, reviewed = {}, {}
+    for item in submissions.values():
+        author = item.get("user", {}).get("login", "").lower()
+        authored.setdefault(author, []).append(item["number"])
+    for item in reviews_of(issues):
+        target = review_target(item, submissions, repo)[0]
+        if target:
+            reviewed.setdefault(item["user"]["login"].lower(), set()).add(target)
     result = {}
     for author, numbers in authored.items():
         numbers.sort()
@@ -136,12 +194,16 @@ def count_issues(repo, token, author, label):
 
 
 def main(argv):
-    if len(argv) == 2 and argv[1] == "--ledger":
+    if len(argv) in {2, 3} and argv[1] == "--ledger":
         repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
         if not repo or not token:
             print("GITHUB_REPOSITORY and GITHUB_TOKEN are required", file=sys.stderr)
             return 2
-        print(json.dumps(ledger(fetch_issues(repo, token))))
+        issues = fetch_issues(repo, token)
+        if len(argv) == 3:
+            with open(argv[2], "w", encoding="utf-8") as handle:
+                json.dump(uncounted(issues, repo), handle)
+        print(json.dumps(ledger(issues, repo)))
         return 0
     if len(argv) != 2 or not LOGIN_RE.match(argv[1]):
         print(__doc__.strip(), file=sys.stderr)
@@ -151,7 +213,7 @@ def main(argv):
         print("GITHUB_REPOSITORY and GITHUB_TOKEN are required", file=sys.stderr)
         return 2
     author = argv[1]
-    status = ledger(fetch_issues(repo, token)).get(author.lower(), credit_status(0, 0))
+    status = ledger(fetch_issues(repo, token), repo).get(author.lower(), credit_status(0, 0))
     print(json.dumps(status))
     return 0
 
