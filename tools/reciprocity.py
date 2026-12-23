@@ -140,7 +140,7 @@ def uncounted(issues, repo=None):
     for item in reviews_of(issues):
         reason = review_target(item, submissions, repo)[1]
         if reason and item.get("state") == "open":
-            result.append({"number": item["number"], "reason": reason})
+            result.append({"number": item["number"], "reason": reason, "comments": item.get("comments", 0)})
     return result
 
 

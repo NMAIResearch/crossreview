@@ -1,0 +1,23 @@
+{
+  "about": "Texts of reviews of submission 1, read by both tests/test_ledger.py and tests/test_review_board.cjs: the review credit and the review board must agree on which review counts.",
+  "boxes": {
+    "Submission issue number": "1",
+    "First pass, before reading the author's explanation": "Supported, README.md line 4.",
+    "What you did not check": "Runtime behaviour.",
+    "Supporting report type": "Human report",
+    "Supporting report": "A recorded account."
+  },
+  "cases": [
+    {"name": "every required box is filled", "change": {}, "counts": true},
+    {"name": "an agent report", "change": {"Supporting report type": "Agent report"}, "counts": true},
+    {"name": "a heading at the start of the first pass", "change": {"First pass, before reading the author's explanation": "### Claim 1\n\nSupported, README.md line 4."}, "counts": true},
+    {"name": "headings in the report", "change": {"Supporting report": "### What I checked\n\nI read the README.\n\n### Evidence\n\nREADME.md, introduction."}, "counts": true},
+    {"name": "a later box of the form named in the text", "change": {"First pass, before reading the author's explanation": "Summary.\n\n### Tools used\n\nNone."}, "counts": true},
+    {"name": "no first pass", "change": {"First pass, before reading the author's explanation": "_No response_"}, "counts": false},
+    {"name": "nothing said about what was not checked", "change": {"What you did not check": ""}, "counts": false},
+    {"name": "no report type", "change": {"Supporting report type": "_No response_"}, "counts": false},
+    {"name": "an unknown report type", "change": {"Supporting report type": "Other report"}, "counts": false},
+    {"name": "an empty report", "change": {"Supporting report": " \n "}, "counts": false},
+    {"name": "no submission number", "change": {"Submission issue number": "the first one"}, "counts": false}
+  ]
+}

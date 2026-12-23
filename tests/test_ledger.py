@@ -82,6 +82,20 @@ class FormTests(unittest.TestCase):
                 self.assertIn(words, told[0]["reason"])
                 self.assertEqual(reciprocity.ledger(rows)["reader"]["reviews_given"], 0)
 
+    def test_the_shared_cases_count_as_the_board_shows_them(self):
+        shared = json.loads((Path(__file__).parent / "review_cases.json").read_text(encoding="utf-8"))
+        for case in shared["cases"]:
+            with self.subTest(case=case["name"]):
+                rows = [submission(1, "maker"), submission(6, "reader"),
+                        full_review(5, "reader", "1", **{**shared["boxes"], **case["change"]})]
+                self.assertEqual(reciprocity.ledger(rows)["reader"]["reviews_given"], int(case["counts"]))
+
+    def test_the_list_says_how_many_comments_a_review_already_has(self):
+        fresh, told = full_review(5, "reader", "x"), full_review(6, "reader", "x")
+        fresh["comments"], told["comments"] = 0, 3
+        self.assertEqual([(row["number"], row["comments"]) for row in reciprocity.uncounted([submission(1, "maker"), fresh, told])],
+                         [(5, 0), (6, 3)])
+
     def test_nobody_is_told_about_closed_reviews_notices_or_bots(self):
         rows = [submission(1, "maker")]
         for change in ("closed", "notice", "bot", "pull"):

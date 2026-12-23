@@ -19,10 +19,10 @@ function expression(name,key,github){
   return text.includes('${{')?text.replace(/\$\{\{(.+?)\}\}/g,(_,code)=>evaluate(code)):evaluate(text);
 }
 const event=(action,labels,label,run_id=777)=>({event_name:'issues',run_id,event:{action,label:label&&{name:label},issue:{number:12,labels:labels.map(name=>({name}))}}});
-async function run(script,{body='same',env={},files={},labels=['precheck-pending'],items=[]}={}){
+async function run(script,{body='same',env={},files={},labels=['precheck-pending'],items=[],number=12,eventName='issues',refuse=[]}={}){
   const calls=[];
-  const methods={get:async()=>({data:{body,labels:labels.map(name=>({name}))}}),listForRepo:()=>{},addLabels:async p=>calls.push(['add',p]),removeLabel:async p=>calls.push(['remove',p]),createComment:async p=>calls.push(['comment',p])};
-  const ctx={github:{rest:{issues:methods},paginate:async()=>items},context:{repo:{owner:'fixture',repo:'fixture'},issue:{number:12}},core:{notice:m=>calls.push(['notice',m])},require:n=>{assert.equal(n,'fs');return {existsSync:n=>n in files,readFileSync:n=>{if(!(n in files))throw Error('Missing fixture file');return files[n]}}},process:{env:{BODY:'same',...env}}};
+  const methods={get:async()=>({data:{body,labels:labels.map(name=>({name}))}}),listForRepo:()=>{},addLabels:async p=>calls.push(['add',p]),removeLabel:async p=>calls.push(['remove',p]),createComment:async p=>{if(refuse.includes(p.issue_number))throw Error('gone');calls.push(['comment',p])},listComments:()=>{}};
+  const ctx={github:{rest:{issues:methods},paginate:async(list,p)=>{if(list===methods.listComments)calls.push(['read',p]);return items}},context:{eventName,repo:{owner:'fixture',repo:'fixture'},issue:{number}},core:{notice:m=>calls.push(['notice',m]),warning:m=>calls.push(['warning',m])},require:n=>{assert.equal(n,'fs');return {existsSync:n=>n in files,readFileSync:n=>{if(!(n in files))throw Error('Missing fixture file');return files[n]}}},process:{env:{BODY:'same',...env}}};
   await new vm.Script('(async()=>{'+script+'})()').runInNewContext(ctx);
   return calls;
 }
@@ -77,11 +77,21 @@ test('a skipped credit run has a group of its own',()=>{
   }
   assert.equal(expression('credit.yml','group',{event_name:'workflow_dispatch',run_id:1,event:{}}),'crossreview-credit');
 });
+const missing=(...rows)=>({'uncounted.json':JSON.stringify(rows.map(([number,comments])=>({number,comments,reason:'The box "What you did not check" is empty.'})))});
 test('a reviewer is told once what a review still needs',async()=>{
-  const files={'uncounted.json':JSON.stringify([{number:5,reason:'The box "What you did not check" is empty.'}])};
-  const first=await run(tell,{files});assert.equal(first.length,1);assert.equal(first[0][1].issue_number,5);
+  const first=await run(tell,{files:missing([5,0])});assert.deepEqual(first.map(([a])=>a),['comment']);assert.equal(first[0][1].issue_number,5);
   const {body}=first[0][1];assert.match(body,/does not earn credit yet\. The box "What you did not check" is empty\. Edit this review to put it right\. The check then runs again\.$/);
-  assert.equal((await run(tell,{files,items:[{user:{type:'Bot'},body}]})).length,0);
-  assert.equal((await run(tell,{files,items:[{user:{type:'Bot'},body:'another reason'},{user:{type:'User'},body}]})).length,1);
-  assert.equal((await run(tell,{files:{'uncounted.json':'[]'}})).length,0);
+  const again=items=>run(tell,{files:missing([5,1]),number:5,items});
+  assert.deepEqual((await again([{user:{type:'Bot'},body}])).map(([a])=>a),['read']);
+  assert.deepEqual((await again([{user:{type:'Bot'},body:'another reason'},{user:{type:'User'},body}])).map(([a])=>a),['read','comment']);
+  assert.equal((await run(tell,{files:missing()})).length,0);
+});
+test('reviews with comments cost no request in the runs of others',async()=>{
+  const calls=await run(tell,{files:missing(...Array.from({length:50},(_,i)=>[100+i,1]),[5,0]),number:12});
+  assert.deepEqual(calls.map(([a,p])=>[a,p.issue_number]),[['comment',5]]);
+  assert.equal((await run(tell,{files:missing([100,1],[101,1]),eventName:'workflow_dispatch',number:undefined})).filter(([a])=>a==='read').length,2);
+});
+test('one review that is gone does not keep the others from being told',async()=>{
+  const calls=await run(tell,{files:missing([5,0],[6,0]),refuse:[5]});
+  assert.deepEqual(calls.map(([a,p])=>a==='warning'?p:p.issue_number),['Review #5: gone',6]);
 });

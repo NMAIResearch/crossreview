@@ -64,9 +64,16 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            for (const { number, reason } of JSON.parse(fs.readFileSync('uncounted.json', 'utf8'))) {
+            const manual = context.eventName === 'workflow_dispatch';
+            for (const { number, reason, comments } of JSON.parse(fs.readFileSync('uncounted.json', 'utf8'))) {
+              // Earlier comments are read only for the review that started this run, or for all in a run by hand.
+              if (comments && !manual && number !== context.issue.number) continue;
               const body = 'This review does not earn credit yet. ' + reason + ' Edit this review to put it right. The check then runs again.';
-              const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: number, per_page: 100 });
-              if (comments.some(c => c.user && c.user.type === 'Bot' && c.body === body)) continue;
-              await github.rest.issues.createComment({ ...context.repo, issue_number: number, body });
+              try {
+                const earlier = comments ? await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: number, per_page: 100 }) : [];
+                if (earlier.some(c => c.user && c.user.type === 'Bot' && c.body === body)) continue;
+                await github.rest.issues.createComment({ ...context.repo, issue_number: number, body });
+              } catch (error) {
+                core.warning(`Review #${number}: ${error.message}`);
+              }
             }
