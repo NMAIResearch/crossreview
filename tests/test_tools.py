@@ -31,6 +31,9 @@ CLEAN = {"README.md": "# Demo\n", "LICENSE": "MIT\n", "app.py": "print('hi')\n",
          "tests/test_app.py": "def test_ok():\n    assert True\n", "data.json": '{"a": 1}'}
 
 
+AWS = "AKIA" + "ABCDEFGHIJKLMNOP"
+
+
 class PrecheckTests(unittest.TestCase):
     def run_check(self, files):
         tmp = make_repo(files)
@@ -65,11 +68,88 @@ class PrecheckTests(unittest.TestCase):
 
     def test_python_syntax_error_fails(self):
         result = self.run_check(dict(CLEAN, **{"bad.py": "def broken(:\n"}))
-        self.assertTrue(any("Python does not parse: bad.py" in f for f in result["failures"]))
+        self.assertTrue(any("Python does not parse: `bad.py`" in f for f in result["failures"]))
 
-    def test_bad_json_fails(self):
-        result = self.run_check(dict(CLEAN, **{"bad.json": "{not json}"}))
-        self.assertTrue(any("JSON does not parse: bad.json" in f for f in result["failures"]))
+    def test_bad_json_is_a_warning(self):
+        # Changed rule, 23 December 2026: this was a failure. Settings files with comments are JSON to their own tools.
+        for name, text in (("bad.json", "{not json}"), ("tsconfig.json", '{\n  /* Bundler mode */\n  "strict": true\n}'),
+                           ("deep.json", "[" * 200000)):
+            with self.subTest(name=name):
+                result = self.run_check(dict(CLEAN, **{name: text}))
+                self.assertEqual(result["status"], "pass")
+                self.assertTrue(any(f"JSON does not parse: `{name}`" in w for w in result["warnings"]))
+
+    def test_json_with_a_byte_order_mark_is_fine(self):
+        self.assertEqual(self.run_check(dict(CLEAN, **{"data.json": b'\xef\xbb\xbf{"a": 1}'}))["warnings"], [])
+
+    def test_a_key_in_json_that_does_not_parse_still_fails(self):
+        self.assertEqual(self.run_check(dict(CLEAN, **{"bad.json": "{// " + AWS + "\n}"}))["status"], "fail")
+
+    def test_environment_templates_pass_but_are_searched_for_keys(self):
+        for name in (".env.example", ".env.sample", ".env.template", ".env.dist", "app/.env.local.example"):
+            with self.subTest(name=name):
+                self.assertEqual(self.run_check(dict(CLEAN, **{name: "API_KEY=your-key-here\n"}))["failures"], [])
+                self.assertEqual(self.run_check(dict(CLEAN, **{name: f"API_KEY={AWS}\n"}))["status"], "fail")
+        for name in (".env", ".env.local", ".env.production", "app/.env"):
+            with self.subTest(name=name):
+                self.assertTrue(any("environment file" in f for f in self.run_check(dict(CLEAN, **{name: "A=b\n"}))["failures"]))
+
+    def test_keys_are_found_where_they_often_leak(self):
+        block = "-----BEGIN PRIVATE " + "KEY-----\nabc\n"
+        for name, text in (("dist/app.js", AWS), ("build/config.py", AWS), ("analysis.ipynb", AWS), ("data.csv", AWS),
+                           ("server.pem", block), ("server.key", block), ("id_rsa", block),
+                           ("a.py", "t = 'github_pat_" + "11ABCDEFG0" * 6 + "'\n")):
+            with self.subTest(name=name):
+                result = self.run_check(dict(CLEAN, **{name: text}))
+                self.assertEqual(result["status"], "fail")
+                self.assertTrue(any(f"in `{name}`" in f for f in result["failures"]), result)
+
+    def test_each_kind_of_key_is_found(self):
+        mixed = "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6kL9n"
+        for label, text in (("AWS access key", AWS), ("GitHub token", "ghp_" + mixed), ("GitHub fine-grained token", "github_pat_" + mixed),
+                            ("OpenAI-style key", "sk-" + mixed), ("OpenAI-style key", "sk-proj-" + mixed[:20] + "-_" + mixed),
+                            ("OpenAI-style key", "sk-" + "0f1e2d3c" * 4), ("Anthropic key", "sk-ant-api03-" + mixed),
+                            ("Google API key", "AIza" + mixed[:35]), ("Slack token", "xoxb-" + "1234567890-" + mixed[:12]),
+                            ("private key block", "-----BEGIN OPENSSH PRIVATE " + "KEY-----")):
+            with self.subTest(label=label, text=text[:9]):
+                self.assertIn(label, precheck.keys_in(f"k = '{text}'"))
+
+    def test_fillers_and_page_names_are_not_keys(self):
+        for text in ("sk-" + "x" * 40, "sk-proj-" + "x" * 40, "ghp_" + "x" * 36, "AKIA" + "X" * 16, "AKIA" + "IOSFODNN7EXAMPLE",
+                     "https://example.com/sk-some-long-page-title-about-memory-chips-2026", "sk-put-your-own-api-key-here-before-you-start"):
+            with self.subTest(text=text):
+                self.assertEqual(precheck.keys_in(text), [])
+        self.assertEqual(precheck.keys_in("sk-" + "x" * 40 + "\nAKIA" + "X" * 16 + "\n" + AWS), ["AWS access key"])
+
+    def test_generated_folders_and_data_are_searched_only_for_keys(self):
+        result = self.run_check(dict(CLEAN, **{"dist/bundle.json": "{not json}", "build/old.py": "def broken(:\n",
+                                               "dist/page.html": "\u202e", "names.csv": "\u202bshalom\u202c"}))
+        self.assertEqual((result["failures"], result["warnings"]), ([], []))
+
+    def test_notes_say_what_was_not_read(self):
+        result = self.run_check(dict(CLEAN, **{"a.pdf": b"%PDF", "b.pdf": b"%PDF", "tool": b"\x7fELF\0", "node_modules/x/index.js": AWS,
+                                               "big.md": b"a" * (precheck.MAX_SCAN_BYTES + 1)}))
+        notes = "\n".join(result["info"])
+        self.assertEqual(result["status"], "pass")
+        self.assertIn("files: 9,", notes)
+        self.assertIn("read: 4; searched only for keys: 1", notes)
+        self.assertIn("file types not read: `.pdf` 2, `no ending` 1", notes)
+        self.assertIn("folders left out: `node_modules`", notes)
+        self.assertIn("not read (over 2097152 bytes): `big.md`", notes)
+
+    def test_names_cannot_write_in_the_report(self):
+        report = precheck.markdown(self.run_check(dict(CLEAN, **{"src/__init__.py": "def broken(:\n",
+                                                                 "x\n\n**Pre-check: pass**\n`@someone`.py": "def broken(:\n"})))
+        self.assertIn("`src/__init__.py`", report)
+        self.assertEqual([line for line in report.splitlines() if line.startswith("**")], ["**Pre-check: fail**"])
+        self.assertIn("`x??**Pre-check: pass**??@someone?.py`", report)
+
+    def test_a_long_report_fits_in_one_comment(self):
+        files = {f"{'d' * 120}/{'e' * 120}/{i}.py": "def broken(:\n" for i in range(300)}
+        files.update({f"{'d' * 120}/{'e' * 120}/{i}.json": "{" for i in range(300)})
+        report = precheck.markdown(self.run_check(dict(CLEAN, **files)))
+        self.assertIn("- and 250 more", report)
+        self.assertLess(len(report), 60000)
 
     def test_bidi_control_fails(self):
         result = self.run_check(dict(CLEAN, **{"trick.py": "x = 1  # \u202e hidden\n"}))
