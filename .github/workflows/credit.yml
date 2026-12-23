@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: crossreview-credit
+  # The condition is the job's own: a run that will be skipped must not push out a waiting ledger run.
+  group: ${{ (github.event_name == 'workflow_dispatch' || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && (github.event.label.name == 'submission' || github.event.label.name == 'review')) || ((github.event.action != 'labeled' && github.event.action != 'unlabeled') && (contains(github.event.issue.labels.*.name, 'submission') || contains(github.event.issue.labels.*.name, 'review')))) && 'crossreview-credit' || format('crossreview-credit-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -36,7 +37,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 -B tools/reciprocity.py --ledger > credit.json
+          python3 -B tools/reciprocity.py --ledger uncounted.json > credit.json
       - name: Refresh open submissions
         uses: actions/github-script@v7
         with:
@@ -57,4 +58,15 @@ jobs:
               if (names.has(stale)) await github.rest.issues.removeLabel({ ...context.repo, issue_number: issue.number, name: stale });
               if (!names.has(desired)) await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels: [desired] });
               if (names.has('credit-pending')) await github.rest.issues.removeLabel({ ...context.repo, issue_number: issue.number, name: 'credit-pending' });
+            }
+      - name: Tell reviewers what a review still needs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            for (const { number, reason } of JSON.parse(fs.readFileSync('uncounted.json', 'utf8'))) {
+              const body = 'This review does not earn credit yet. ' + reason + ' Edit this review to put it right, and it is looked at again.';
+              const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: number, per_page: 100 });
+              if (comments.some(c => c.user && c.user.type === 'Bot' && c.body === body)) continue;
+              await github.rest.issues.createComment({ ...context.repo, issue_number: number, body });
             }
