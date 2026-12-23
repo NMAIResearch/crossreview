@@ -167,7 +167,7 @@ class PrecheckTests(unittest.TestCase):
         self.assertIn("read: 4; searched only for keys: 1", notes)
         self.assertIn("file types not read: `.pdf` 2, `no ending` 1", notes)
         self.assertIn("folders left out: `node_modules`", notes)
-        self.assertIn("not read (over 2097152 bytes): `big.md`", notes)
+        self.assertIn("not read (over 2 MB): `big.md`", notes)
 
     def test_names_cannot_write_in_the_report(self):
         report = precheck.markdown(self.run_check(dict(CLEAN, **{"src/__init__.py": "def broken(:\n",

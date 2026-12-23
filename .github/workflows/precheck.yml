@@ -85,7 +85,7 @@ jobs:
               body += '.';
               if (label === 'precheck-failed') body += '\n\nWhen you have fixed this in your repository, edit this submission (any small change) or close and reopen it, and the check runs again. Do not open a new submission.';
             } else {
-              body = 'The check of ' + process.env.URL + ' did not finish, so no pass is recorded. See that the address opens for someone who is not signed in to GitHub. Then edit this submission (any small change) or close and reopen it, and the check runs again. Do not open a new submission.';
+              body = 'The check of ' + process.env.URL + ' did not finish, so no pass is recorded. Check that the address opens for someone who is not signed in to GitHub. Then edit this submission (any small change) or close and reopen it, and the check runs again. Do not open a new submission.';
               label = 'precheck-failed';
             }
             await github.rest.issues.createComment({ ...context.repo, issue_number: issue, body });
