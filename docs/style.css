@@ -89,10 +89,17 @@ h2, h3, p { margin-top: 0; }
 .role-grid article:hover, .role-grid article:focus-within { border-color: #d6f39a78; background-color: #17251bc9; }
 .role-symbol { display: block; color: var(--accent); font-size: 33px; margin-bottom: 25px; }
 .role-grid p { max-width: 440px; }
+.roles > p { max-width: 820px; margin-bottom: 60px; font-size: 13px; line-height: 1.85; color: var(--muted); }
 .status-pill { border: 1px solid #d6f39a40; border-radius: 20px; padding: 7px 12px; font-size: 10px; color: var(--accent); }
 .queue-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 42px 0 80px; }
 .queue-grid h3 { font-size: 15px; font-weight: 400; }
-.queue-grid p { font-size: 13px; color: var(--muted); }
+.queue-grid p { font-size: 13px; line-height: 1.6; color: var(--muted); margin: 6px 0 0; }
+.queue-grid ul { margin: 0; padding: 0; list-style: none; }
+.queue-grid li { border-top: 1px solid var(--line); padding: 16px 0 20px; line-height: 1.5; overflow-wrap: anywhere; }
+.queue-grid li a, .content p a { text-decoration: underline; text-underline-offset: 3px; }
+.queue-grid li a:hover, .content p a:hover { color: var(--accent); }
+.queue-grid li a.pick { display: inline-block; margin: 6px 20px 0 0; padding: 9px 14px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); text-decoration: none; }
+.queue-grid li a.pick:hover { background: var(--accent); color: #182112; }
 footer { border-top: 1px solid var(--line); padding: 38px 0 48px; display: flex; justify-content: space-between; align-items: end; gap: 28px; }
 footer .wordmark { font-size: 24px; }
 footer p { font-size: 11px; line-height: 1.7; margin: 14px 0 0; color: #a2ada7; }
