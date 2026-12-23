@@ -5,7 +5,8 @@ on:
     types: [opened, edited, reopened, labeled]
 
 concurrency:
-  group: crossreview-precheck-${{ github.event.issue.number }}
+  # A run for an unrelated label is skipped below; its own group keeps it from cancelling a real check.
+  group: crossreview-precheck-${{ (github.event.action != 'labeled' || github.event.label.name == 'submission') && github.event.issue.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -54,10 +55,10 @@ jobs:
         id: check
         run: |
           set +e
-          python3 tools/precheck.py submitted > precheck.md
+          timeout 300 python3 tools/precheck.py submitted > precheck.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
       - name: Report
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/github-script@v7
         env:
           URL: ${{ steps.url.outputs.url }}
@@ -74,14 +75,17 @@ jobs:
             }
             let body, label;
             if (!process.env.URL) {
-              body = 'No public GitHub repository URL was found. Edit the submission to add one, such as https://github.com/you/project.';
+              body = 'The box "Repository URL" holds no GitHub address that can be checked. Edit this submission and put one address there, such as `https://github.com/you/project`. The check then runs again. Do not open a new submission.';
               label = 'precheck-failed';
             } else if (fs.existsSync('precheck.md') && ['0','1','2'].includes(process.env.CODE)) {
               body = fs.readFileSync('precheck.md', 'utf8');
               label = process.env.CODE === '0' ? 'precheck-passed' : 'precheck-failed';
-              if (fs.existsSync('reviewed-commit.txt')) body += '\n\nChecked commit: `' + fs.readFileSync('reviewed-commit.txt', 'utf8').trim() + '`.';
+              body += '\n\nChecked: ' + process.env.URL + ', default branch';
+              if (fs.existsSync('reviewed-commit.txt')) body += ', commit `' + fs.readFileSync('reviewed-commit.txt', 'utf8').trim() + '`';
+              body += '.';
+              if (label === 'precheck-failed') body += '\n\nWhen you have fixed this in your repository, edit this submission (any small change) or close and reopen it, and the check runs again. Do not open a new submission.';
             } else {
-              body = 'The repository could not be fetched or the check did not complete. No pass is recorded. Edit this submission to retry.';
+              body = 'The check of ' + process.env.URL + ' did not finish, so no pass is recorded. See that the address opens for someone who is not signed in to GitHub. Then edit this submission (any small change) or close and reopen it, and the check runs again. Do not open a new submission.';
               label = 'precheck-failed';
             }
             await github.rest.issues.createComment({ ...context.repo, issue_number: issue, body });
