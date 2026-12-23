@@ -11,7 +11,7 @@ body:
     id: submission
     attributes:
       label: Submission issue number
-      description: The number of someone else's submission, for example 12. Check the queue for people already reviewing it.
+      description: The number of someone else's submission, for example 12. Check the review board for people already reviewing it.
     validations:
       required: true
   - type: input

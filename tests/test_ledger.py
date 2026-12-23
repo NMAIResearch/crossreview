@@ -68,7 +68,7 @@ class FormTests(unittest.TestCase):
         self.assertEqual(reciprocity.ledger(rows, "other/project")["reader"]["reviews_given"], 0)
 
     def test_a_review_that_does_not_count_says_why(self):
-        for boxes, words in (({"Submission issue number": "the first one"}, "Submission issue number"),
+        for boxes, words in (({"Submission issue number": "the first one"}, "for example 12, or a link to it"),
                              ({"Submission issue number": "99"}, "number 99"),
                              ({"Submission issue number": "6"}, "your own submission"),
                              ({FIRST: "_No response_"}, FIRST),

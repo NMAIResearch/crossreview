@@ -103,7 +103,7 @@ def review_target(item, submissions, repo=None):
     body = item.get("body")
     number = submission_number(issue_field(body, "Submission issue number"), repo)
     if number is None:
-        return None, 'The box "Submission issue number" needs one number, for example 12.'
+        return None, 'The box "Submission issue number" needs the number of one submission, for example 12, or a link to it.'
     if number not in submissions:
         return None, f"There is no submission with the number {number}."
     if submissions[number].get("user", {}).get("login", "").lower() == item.get("user", {}).get("login", "").lower():

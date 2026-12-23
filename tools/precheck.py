@@ -116,7 +116,7 @@ def check(root):
             unread[suffix] += 1
             continue
         if size > MAX_SCAN_BYTES:
-            info.append(f"not read (over {MAX_SCAN_BYTES} bytes): {rel}")
+            info.append(f"not read (over {MAX_SCAN_BYTES >> 20} MB): {rel}")
             continue
         raw = path.read_bytes()
         if suffix == "" and not environment and b"\0" in raw:
