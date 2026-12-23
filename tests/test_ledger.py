@@ -2,7 +2,9 @@
 import io
 import json
 from pathlib import Path
+import re
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -19,6 +21,89 @@ def review(number, author, target, report_type="Human report"):
             "body": f"### Submission issue number\n\n{target}\n\n### First pass, before reading the author's explanation\n\nA recorded finding.\n\n### What you did not check\n\nRuntime behaviour.\n\n### Supporting report type\n\n{report_type}\n\n### Supporting report\n\nA recorded account."}
 
 
+def full_review(number, author, target, **boxes):
+    """A review as GitHub writes it: every box of the form, in order, empty ones marked."""
+    values = {"Submission issue number": target, "First pass, before reading the author's explanation": "Supported, README.md line 4.",
+              "What you did not check": "Runtime behaviour.", "Supporting report type": "Human report",
+              "Supporting report": "A recorded account.", **boxes}
+    item = review(number, author, target)
+    item["state"] = "open"
+    item["body"] = "\n\n".join(f"### {label}\n\n{values.get(label, '_No response_')}" for label in reciprocity.REVIEW_FORM)
+    return item
+
+
+FIRST = "First pass, before reading the author's explanation"
+
+
+class FormTests(unittest.TestCase):
+    def test_known_headings_match_the_issue_forms(self):
+        folder = Path(__file__).resolve().parents[1] / ".github/ISSUE_TEMPLATE"
+        for name, known in (("submit-work.yml", reciprocity.SUBMISSION_FORM), ("post-review.yml", reciprocity.REVIEW_FORM)):
+            with self.subTest(form=name):
+                labels = re.findall(r"^      label: (.+)$", (folder / name).read_text(encoding="utf-8"), re.M)
+                self.assertEqual(tuple(labels), known)
+
+    def test_headings_inside_a_box_do_not_empty_it(self):
+        for label in (FIRST, "What you did not check", "Supporting report"):
+            for text in ("### Claim 1\n\nSupported, README.md line 4.", "Text.\n\n### Claim 2\n\nNot supported.",
+                         "### Blocking problems\n\nNone found.", "### Tools used\n\nNone."):
+                with self.subTest(label=label, text=text):
+                    if text.startswith(("### Blocking", "### Tools")):  # the form's own next heading would end the box
+                        text = "Summary.\n\n" + text
+                    rows = [submission(1, "maker"), submission(3, "reader"), submission(4, "reader"),
+                            full_review(5, "reader", 1, **{label: text})]
+                    self.assertEqual(reciprocity.ledger(rows)["reader"]["eligible_submissions"], [3, 4])
+                    self.assertEqual(reciprocity.uncounted(rows), [])
+
+    def test_a_link_to_a_submission_here_is_a_number(self):
+        for text in ("12", "#12", "https://github.com/owner/project/issues/12", "github.com/Owner/Project/issues/12#issue-5"):
+            with self.subTest(text=text):
+                self.assertEqual(reciprocity.submission_number(text, "owner/project"), 12)
+        for text in ("0", "12 and 13", "12/13", "https://github.com/other/project/issues/12", "1https://github.com/owner/project/issues/2",
+                     "https://github.com/owner/project/pull/12", "https://github.com/owner/project/issues/", ""):
+            with self.subTest(text=text):
+                self.assertIsNone(reciprocity.submission_number(text, "owner/project"))
+        rows = [submission(1, "maker"), full_review(5, "reader", "https://github.com/owner/project/issues/1"), submission(6, "reader")]
+        self.assertEqual(reciprocity.ledger(rows, "owner/project")["reader"]["reviews_given"], 1)
+        self.assertEqual(reciprocity.ledger(rows, "other/project")["reader"]["reviews_given"], 0)
+
+    def test_a_review_that_does_not_count_says_why(self):
+        for boxes, words in (({"Submission issue number": "the first one"}, "Submission issue number"),
+                             ({"Submission issue number": "99"}, "number 99"),
+                             ({"Submission issue number": "6"}, "your own submission"),
+                             ({FIRST: "_No response_"}, FIRST),
+                             ({"What you did not check": ""}, "What you did not check"),
+                             ({"Supporting report type": "_No response_"}, "Supporting report type"),
+                             ({"Supporting report": " "}, '"Supporting report" is empty')):
+            with self.subTest(boxes=boxes):
+                rows = [submission(1, "maker"), submission(6, "reader"), full_review(5, "reader", 1, **boxes)]
+                told = reciprocity.uncounted(rows)
+                self.assertEqual([row["number"] for row in told], [5])
+                self.assertIn(words, told[0]["reason"])
+                self.assertEqual(reciprocity.ledger(rows)["reader"]["reviews_given"], 0)
+
+    def test_nobody_is_told_about_closed_reviews_notices_or_bots(self):
+        rows = [submission(1, "maker")]
+        for change in ("closed", "notice", "bot", "pull"):
+            item = full_review(5, "reader", "x")
+            if change == "closed": item["state"] = "closed"
+            if change == "notice": item["labels"].append({"name": "review-in-progress"})
+            if change == "bot": item["user"]["type"] = "Bot"
+            if change == "pull": item["pull_request"] = {}
+            with self.subTest(change=change):
+                self.assertEqual(reciprocity.uncounted(rows + [item]), [])
+
+    def test_the_command_writes_both_files(self):
+        rows = [submission(1, "maker"), full_review(5, "reader", "x")]
+        with tempfile.TemporaryDirectory() as folder, patch.object(reciprocity, "fetch_issues", return_value=rows), \
+                patch.dict(reciprocity.os.environ, {"GITHUB_REPOSITORY": "owner/project", "GITHUB_TOKEN": "fixture"}), \
+                patch("sys.stdout", new_callable=io.StringIO) as out:
+            target = Path(folder) / "uncounted.json"
+            self.assertEqual(reciprocity.main(["reciprocity.py", "--ledger", str(target)]), 0)
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8"))[0]["number"], 5)
+            self.assertEqual(json.loads(out.getvalue())["maker"]["eligible_submissions"], [1])
+
+
 class LedgerTests(unittest.TestCase):
     def test_final_report_preserves_markdown_headings(self):
         for report in ("### What I checked\n\nI read the README.",
@@ -26,7 +111,7 @@ class LedgerTests(unittest.TestCase):
             with self.subTest(report=report):
                 item = review(2, "reader", 1)
                 item["body"] = item["body"].split("### Supporting report\n", 1)[0] + "### Supporting report\n\n" + report
-                self.assertEqual(reciprocity.issue_field(item["body"], "Supporting report", final=True), report)
+                self.assertEqual(reciprocity.issue_field(item["body"], "Supporting report"), report)
                 self.assertEqual(reciprocity.ledger([submission(1, "maker"), submission(3, "reader"), item])["reader"]["reviews_given"], 1)
 
     def test_final_report_still_rejects_empty_and_no_response(self):
@@ -34,7 +119,7 @@ class LedgerTests(unittest.TestCase):
             with self.subTest(report=report):
                 item = review(2, "reader", 1)
                 item["body"] = item["body"].split("### Supporting report\n", 1)[0] + "### Supporting report\n\n" + report
-                self.assertEqual(reciprocity.issue_field(item["body"], "Supporting report", final=True), "")
+                self.assertEqual(reciprocity.issue_field(item["body"], "Supporting report"), "")
                 self.assertEqual(reciprocity.ledger([submission(1, "maker"), submission(3, "reader"), item])["reader"]["reviews_given"], 0)
 
     def test_one_report_of_either_type_is_sufficient(self):
