@@ -1,6 +1,7 @@
 // Purpose: display optional reviewer context and distinct declared reviewers from GitHub issues.
 (function (root) {
   'use strict';
+  const SHOWN = 12;
   const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
   function field(body, label) {
     const sections = String(body || '').split(/^### /m).slice(1);
@@ -13,8 +14,11 @@
     }
     return '';
   }
-  function submissionNumber(issue) {
-    const raw = field(issue.body, 'Submission issue number');
+  // Reads 12, #12 or a link to issue 12 of this repository, as tools/reciprocity.py does.
+  function submissionNumber(issue, repo) {
+    let raw = field(issue.body, 'Submission issue number');
+    const link = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+\/[^/\s]+)\/issues\/(\d+)(?:[/?#]\S*)?$/i.exec(raw);
+    if (link && repo && link[1].toLowerCase() === repo.toLowerCase()) raw = link[2];
     return /^#?[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw.replace('#',''))) ? Number(raw.replace('#','')) : null;
   }
   function eligible(issue) {
@@ -22,17 +26,27 @@
     return issue.state==='open' && labels.has('precheck-passed') && labels.has('credit-cleared')
       && !['precheck-pending','precheck-failed','credit-pending','needs-review-credit'].some(l=>labels.has(l));
   }
-  function activeReviewers(submissions, notices) {
+  // Different people, by submission: never its author, a bot or a pull request.
+  function peopleBySubmission(submissions, items, label, repo) {
     const authors = new Map(submissions.map(s => [s.number, String(s.user?.login || '').toLowerCase()]));
     const result = new Map(submissions.map(s => [s.number, new Map()]));
-    for (const notice of notices) {
-      const number = submissionNumber(notice), login = notice.user?.login;
-      if (notice.pull_request || notice.state !== 'open' || notice.user?.type === 'Bot' || !/^[A-Za-z0-9-]{1,39}$/.test(login || '')) continue;
-      if (!(notice.labels || []).some(l => (typeof l === 'string' ? l : l.name) === 'review-in-progress')) continue;
+    for (const item of items) {
+      const number = submissionNumber(item, repo), login = item.user?.login;
+      const labels = (item.labels || []).map(l => typeof l === 'string' ? l : l.name);
+      if (item.pull_request || item.user?.type === 'Bot' || !/^[A-Za-z0-9-]{1,39}$/.test(login || '')) continue;
+      if (!labels.includes(label) || (label === 'review' && labels.includes('review-in-progress'))) continue;
       if (!result.has(number) || authors.get(number) === login.toLowerCase()) continue;
       result.get(number).set(login.toLowerCase(), login);
     }
     return new Map([...result].map(([n,people]) => [n,[...people.values()]]));
+  }
+  const activeReviewers = (submissions, notices, repo) =>
+    peopleBySubmission(submissions, notices.filter(n => n.state === 'open'), 'review-in-progress', repo);
+  const postedReviewers = (submissions, reviews, repo) => peopleBySubmission(submissions, reviews, 'review', repo);
+  // Not yet reviewed first, then the longest waiting.
+  function inOrder(rows, posted) {
+    const reviewed = item => posted?.get(item.number)?.length ? 1 : 0;
+    return [...rows].sort((a, b) => reviewed(a) - reviewed(b) || a.number - b.number);
   }
   async function issues(repo, label, state, fetcher) {
     if (!REPO.test(repo)) throw new Error('Invalid repository');
@@ -48,45 +62,68 @@
     }
     throw new Error('Issue list exceeds the verified page limit');
   }
-  function render(el, rows, repo, type, activity) {
-    el.replaceChildren();
-    if (!rows.length) {el.textContent = type === 'submission' ? 'Nothing waiting. Be the first to submit.' : 'No reviews yet.'; return;}
-    const list = document.createElement('ul');
-    for (const item of rows.slice(0,12)) {
-      if (!Number.isSafeInteger(item.number) || item.number < 1) continue;
-      const li=document.createElement('li'), a=document.createElement('a');
-      a.href=`https://github.com/${repo}/issues/${item.number}`;
-      a.textContent=String(item.title || '').replace(/^\[(submission|review)\]\s*/i,'') || `#${item.number}`;
-      li.append(a);
-      for (const label of item.labels || []) {
-        if (['precheck-passed','precheck-failed','needs-review-credit'].includes(label.name)) {
-          const tag=document.createElement('span');tag.className='tag';tag.textContent=label.name.replace(/-/g,' ');li.append(tag);
-        }
-      }
-      const perspective=field(item.body,type==='submission'?'Project domain (optional)':'Your domain experience (optional)');
-      if(perspective) {const p=document.createElement('p');p.textContent=(type==='submission'?'Domain: ':'Reviewer perspective (self-described): ')+perspective;li.append(p);}
-      if(type==='submission') {
-        const p=document.createElement('p'), people=activity?.get(item.number);
-        p.textContent=people ? `${people.length} ${people.length===1?'reviewer':'reviewers'} marked as reviewing${people.length?': '+people.map(x=>'@'+x).join(', '):''}.` : 'Review activity unavailable.';
-        li.append(p);
-        const start=document.createElement('a');
-        start.href=`https://github.com/${repo}/issues/new?`+new URLSearchParams({template:'start-review.yml',submission:String(item.number)});
-        start.textContent='Pick up this review';li.append(start);
-      }
+  const titleOf = item => String(item.title || '').replace(/^\[(submission|review)\]\s*/i,'').trim();
+  function link(text, href, className='') {
+    const a=document.createElement('a');a.textContent=text;a.href=href;a.className=className;return a;
+  }
+  function paragraph(...parts) {
+    const p=document.createElement('p');p.append(...parts);return p;
+  }
+  const allOpen = repo => `https://github.com/${repo}/issues?`+new URLSearchParams({q:'is:issue is:open label:submission'});
+  function entry(item, repo, title, perspective) {
+    const li=document.createElement('li');
+    li.append(link(title,`https://github.com/${repo}/issues/${item.number}`));
+    if(perspective) li.append(paragraph(perspective));
+    return li;
+  }
+  function renderSubmissions(el, all, repo, activity, posted) {
+    const rows=inOrder(all.filter(eligible),posted).filter(r=>Number.isSafeInteger(r.number)&&r.number>0);
+    if(!rows.length) {
+      if(!all.length) el.replaceChildren('Nothing waiting. Be the first to submit.');
+      else el.replaceChildren(paragraph(`${all.length} ${all.length===1?'submission is':'submissions are'} still being checked or ${all.length===1?'needs':'need'} changes. `,link('See on GitHub',allOpen(repo))));
+      return;
+    }
+    const list=document.createElement('ul');
+    for(const item of rows.slice(0,SHOWN)) {
+      const domain=field(item.body,'Project domain (optional)'), n=String(item.number);
+      const li=entry(item,repo,titleOf(item)||`#${n}`,domain&&`Domain: ${domain}`);
+      const people=activity?.get(item.number), done=posted?.get(item.number)?.length;
+      const reviewed=done===undefined?'Posted reviews unavailable.':done?`Reviewed by ${done} ${done===1?'person':'people'}.`:'No review posted yet.';
+      const busy=people?`${people.length} ${people.length===1?'reviewer':'reviewers'} marked as reviewing${people.length?': '+people.map(x=>'@'+x).join(', '):''}.`:'Review activity unavailable.';
+      const form=(template,title)=>`https://github.com/${repo}/issues/new?`+new URLSearchParams({template,title,submission:n});
+      li.append(paragraph(`${reviewed} ${busy}`),paragraph(
+        link('Pick up this review',form('start-review.yml',`[review in progress] #${n}`),'pick'),' ',
+        link('Post your review',form('post-review.yml',`[review] #${n}`))));
       list.append(li);
     }
-    el.append(list);
+    el.replaceChildren(list);
+    if(rows.length>SHOWN) el.append(paragraph(`Showing ${SHOWN} of ${rows.length}. `,link('See all on GitHub',allOpen(repo))));
+  }
+  function renderReviews(el, rows, repo, submissions) {
+    if(!rows.length) {el.replaceChildren('No reviews yet.');return;}
+    const list=document.createElement('ul'), titles=new Map(submissions.map(s=>[s.number,titleOf(s)]));
+    for(const item of rows.slice(0,SHOWN)) {
+      if(!Number.isSafeInteger(item.number) || item.number<1) continue;
+      const own=titleOf(item), experience=field(item.body,'Your domain experience (optional)'), number=submissionNumber(item,repo);
+      const li=entry(item,repo,/^#?\d*$/.test(own)?`Review by @${item.user?.login||'unknown'}`:own,experience&&`Reviewer perspective (self-described): ${experience}`);
+      if(number) li.append(paragraph(`Review of submission #${number}${titles.get(number)?': '+titles.get(number):''}`));
+      list.append(li);
+    }
+    el.replaceChildren(list);
   }
   async function mount({repo,open,done,fetcher=fetch}) {
     const [submissions,reviews,notices]=await Promise.allSettled([
       issues(repo,'submission','open',fetcher),issues(repo,'review','all',fetcher),issues(repo,'review-in-progress','open',fetcher)
     ]);
-    if(submissions.status==='fulfilled') render(open,submissions.value.filter(eligible),repo,'submission',notices.status==='fulfilled'?activeReviewers(submissions.value,notices.value):null);
+    const all=submissions.status==='fulfilled'?submissions.value:[];
+    if(submissions.status==='fulfilled') renderSubmissions(open,all,repo,
+      notices.status==='fulfilled'?activeReviewers(all,notices.value,repo):null,
+      reviews.status==='fulfilled'?postedReviewers(all,reviews.value,repo):null);
     else open.textContent='Live list unavailable right now. Browse the issues on GitHub instead.';
-    if(reviews.status==='fulfilled') render(done,reviews.value,repo,'review');
+    if(reviews.status==='fulfilled') renderReviews(done,reviews.value,repo,all);
     else done.textContent='Live list unavailable right now. Browse the issues on GitHub instead.';
   }
-  const api={field,submissionNumber,activeReviewers,issues,mount,eligible};
+  const api={field,submissionNumber,activeReviewers,postedReviewers,inOrder,issues,mount,eligible};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.CrossreviewBoard=api;
 })(globalThis);

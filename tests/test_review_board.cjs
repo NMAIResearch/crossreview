@@ -44,3 +44,59 @@ test('queue requires both completed checks and no blocking label',()=>{
   assert.equal(board.eligible({...item,labels:[{name:'precheck-passed'}]}),false);
   assert.equal(board.eligible({...item,labels:[{name:'credit-cleared'}]}),false);
 });
+
+// A stand-in page: enough of the document to read what a visitor would.
+class Node_{constructor(tag){this.tag=tag;this.children=[]}
+  append(...c){this.children.push(...c)} replaceChildren(...c){this.children=c}
+  set textContent(t){this.children=[t]} get textContent(){return this.children.map(c=>typeof c==='string'?c:c.textContent).join('')}
+  all(tag){return this.children.flatMap(c=>typeof c==='string'?[]:[...(c.tag===tag?[c]:[]),...c.all(tag)])}}
+globalThis.document={createElement:tag=>new Node_(tag)};
+const names=(...n)=>n.map(name=>({name})),clear=names('submission','precheck-passed','credit-cleared');
+const sub=(number,extra={})=>({number,state:'open',title:`[submission] Work ${number}`,user:{login:'maker'},labels:clear,body:'',...extra});
+const rev=(number,login,target,extra={})=>({number,state:'closed',title:'[review] #',user:{login,type:'User'},labels:names('review'),body:`### Submission issue number\n\n${target}\n`,...extra});
+async function show({submission=[],review=[],notices=[],refuse=''}){
+  const open=new Node_('div'),done=new Node_('div'),lists={submission,review,'review-in-progress':notices};
+  await board.mount({repo:'owner/project',open,done,fetcher:async url=>{const l=new URL(url).searchParams.get('labels');return {ok:l!==refuse,json:async()=>lists[l]}}});
+  return {open,done};
+}
+test('a reviewed submission says so and stands after those without a review, oldest first',async()=>{
+  const {open}=await show({submission:[sub(9),sub(4),sub(1)],review:[rev(20,'reader','1'),rev(21,'READER','#1'),rev(22,'second','https://github.com/owner/project/issues/1'),rev(23,'maker','4'),rev(24,'robot','4',{user:{login:'robot',type:'Bot'}}),rev(25,'reader','4',{labels:names('review','review-in-progress')})]});
+  const cards=open.all('li').map(l=>l.textContent);
+  assert.deepEqual(cards.map(c=>c.match(/Work \d/)[0]),['Work 4','Work 9','Work 1']);
+  assert.match(cards[0],/No review posted yet\. 0 reviewers marked/);assert.match(cards[2],/Reviewed by 2 people\./);
+});
+test('reviews that cannot be loaded are not shown as none',async()=>{
+  const {open,done}=await show({submission:[sub(9),sub(1)],refuse:'review'});
+  assert.match(open.textContent,/Work 1Posted reviews unavailable\./);assert.doesNotMatch(open.textContent,/No review posted/);assert.match(done.textContent,/unavailable/);
+});
+test('submissions that are not ready are counted, not hidden',async()=>{
+  const pending=[...clear,{name:'credit-pending'}];
+  assert.equal((await show({submission:[sub(1,{labels:pending}),sub(2,{labels:names('submission','precheck-failed')})]})).open.textContent,'2 submissions are still being checked or need changes. See on GitHub');
+  assert.equal((await show({submission:[sub(1,{labels:pending})]})).open.textContent,'1 submission is still being checked or needs changes. See on GitHub');
+  assert.equal((await show({})).open.textContent,'Nothing waiting. Be the first to submit.');
+});
+test('more than twelve: the oldest are shown and the rest are counted',async()=>{
+  const {open}=await show({submission:Array.from({length:15},(_,i)=>sub(15-i))});
+  assert.equal(open.all('li').length,12);assert.match(open.textContent,/^Work 1No/);assert.match(open.textContent,/Showing 12 of 15\. See all on GitHub$/);
+  assert.doesNotMatch((await show({submission:[sub(1)]})).open.textContent,/Showing/);
+});
+test('a card has clear title text and links that fill in the number',async()=>{
+  const {open}=await show({submission:[sub(7)]}),links=open.all('a');
+  assert.deepEqual(links.map(a=>a.textContent),['Work 7','Pick up this review','Post your review']);
+  for(const [a,template,title] of [[links[1],'start-review.yml','[review in progress] #7'],[links[2],'post-review.yml','[review] #7']]){
+    const q=new URL(a.href).searchParams;assert.deepEqual([q.get('template'),q.get('submission'),q.get('title')],[template,'7',title]);
+  }
+});
+test('a review names its submission even when its own title is only the ready-made one',async()=>{
+  const {done}=await show({submission:[sub(1)],review:[rev(20,'reader','1'),rev(21,'second','5',{title:'[review] A close look'}),rev(22,'third','')]});
+  assert.deepEqual(done.all('li').map(l=>l.textContent),['Review by @readerReview of submission #1: Work 1','A close lookReview of submission #5','Review by @third']);
+});
+test('a link to a submission in another repository is not a number',()=>{
+  const body='### Submission issue number\n\nhttps://github.com/owner/project/issues/12';
+  assert.equal(board.submissionNumber({body},'Owner/Project'),12);assert.equal(board.submissionNumber({body},'other/project'),null);assert.equal(board.submissionNumber({body}),null);
+});
+test('the page asks for the present version of each file beside it',()=>{
+  const fs=require('node:fs'),path=require('node:path'),docs=path.join(__dirname,'../docs'),html=fs.readFileSync(path.join(docs,'index.html'),'utf8');
+  const marks=[...html.matchAll(/"([\w-]+\.(?:js|css))\?v=([0-9a-f]{8})"/g)];assert(marks.length>=6);
+  for(const [,file,mark] of marks)assert.equal(mark,require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(docs,file))).digest('hex').slice(0,8),file);
+});
