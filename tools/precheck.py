@@ -35,12 +35,16 @@ SECRET_PATTERNS = {
     "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "GitHub token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b"),
     "GitHub fine-grained token": re.compile(r"\bgithub_pat_[A-Za-z0-9_]{36,}\b"),
-    # Sixteen letters or digits in a row tell a key from a hyphenated name such as sk-some-long-page-title.
-    "OpenAI-style key": re.compile(r"\bsk-(?=[A-Za-z0-9_-]*[A-Za-z0-9]{16})(?:proj-)?[A-Za-z0-9_-]{32,}\b"),
-    "Anthropic key": re.compile(r"\bsk-ant-[A-Za-z0-9_-]{32,}\b"),
+    # Sixteen letters or digits in a row tell a key from hyphenated words such as sk-some-long-page-title.
+    # Each look ahead has a limit, so that a long run of prefixes cannot stall the check.
+    "OpenAI-style key": re.compile(r"\bsk-(?=[A-Za-z0-9_-]{0,200}?[A-Za-z0-9]{16})(?:proj-)?[A-Za-z0-9_-]{32,}\b"),
+    "Anthropic key": re.compile(r"\bsk-ant-(?=[A-Za-z0-9_-]{0,200}?[A-Za-z0-9]{16})[A-Za-z0-9_-]{32,}\b"),
     "Google API key": re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
-    "Slack token": re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b"),
-    "private key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
+    # Slack tokens hold digits; fillers such as xoxb-your-token-here do not.
+    "Slack token": re.compile(r"\bxox[abprs]-(?=[A-Za-z0-9-]{0,200}?[0-9])[A-Za-z0-9-]{10,}\b"),
+    # Programs that read keys hold the header too. A key has its text soon after, with no program signs or footer between.
+    "private key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
+                                    r"(?:(?!-----)[^(){}=]){0,300}?[A-Za-z0-9+/]{40}"),
 }
 
 
