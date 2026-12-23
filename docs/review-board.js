@@ -3,26 +3,38 @@
   'use strict';
   const SHOWN = 12;
   const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
-  function field(body, label) {
-    const sections = String(body || '').split(/^### /m).slice(1);
-    for (const section of sections) {
-      const end = section.indexOf('\n');
-      if (end >= 0 && section.slice(0, end).trim() === label) {
-        const value = section.slice(end + 1).trim();
-        return value === '_No response_' ? '' : value;
-      }
-    }
-    return '';
+  const SUBMISSION_FORM = ['Project domain (optional)', 'Repository URL', 'What it claims to do', 'Preferred supporting report (optional)',
+    'AI tools used', 'Problems you already know about', 'Terms'];
+  const NOTICE_FORM = ['Submission issue number', 'Review focus (optional)'];
+  const REVIEW_FORM = ['Submission issue number', 'Your domain experience (optional)', "First pass, before reading the author's explanation",
+    'Blocking problems', 'Other problems', "After reading the author's explanation", 'What you did not check', 'Tools used',
+    'Supporting report type', 'Supporting report'];
+  // As issue_field in tools/reciprocity.py: only the form's own headings, in form order, end a box.
+  function field(body, label, form = SUBMISSION_FORM.includes(label) ? SUBMISSION_FORM : REVIEW_FORM) {
+    const rows = String(body || '').split('\n'), headings = rows.map(row => row.startsWith('### ') ? row.slice(4).trim() : null);
+    const lines = [];
+    let at = -1;
+    rows.forEach((row, i) => {
+      const next = form.indexOf(headings[i], at + 1);
+      if (next > at && !form.slice(at + 1, next).some(name => headings.includes(name, i))) at = next;
+      else if (at >= 0 && form[at] === label) lines.push(row);
+    });
+    const value = lines.join('\n').trim();
+    return value === '_No response_' ? '' : value;
   }
+  const labelsOf = issue => (issue.labels || []).map(l => typeof l === 'string' ? l : l.name);
+  // A review counts once these boxes are filled, as in review_target of tools/reciprocity.py.
+  const finished = issue => ["First pass, before reading the author's explanation", 'What you did not check', 'Supporting report']
+    .every(label => field(issue.body, label)) && ['Human report', 'Agent report'].includes(field(issue.body, 'Supporting report type'));
   // Reads 12, #12 or a link to issue 12 of this repository, as tools/reciprocity.py does.
   function submissionNumber(issue, repo) {
-    let raw = field(issue.body, 'Submission issue number');
+    let raw = field(issue.body, 'Submission issue number', labelsOf(issue).includes('review-in-progress') ? NOTICE_FORM : REVIEW_FORM);
     const link = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+\/[^/\s]+)\/issues\/(\d+)(?:[/?#]\S*)?$/i.exec(raw);
     if (link && repo && link[1].toLowerCase() === repo.toLowerCase()) raw = link[2];
     return /^#?[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw.replace('#',''))) ? Number(raw.replace('#','')) : null;
   }
   function eligible(issue) {
-    const labels=new Set((issue.labels||[]).map(l=>typeof l==='string'?l:l.name));
+    const labels=new Set(labelsOf(issue));
     return issue.state==='open' && labels.has('precheck-passed') && labels.has('credit-cleared')
       && !['precheck-pending','precheck-failed','credit-pending','needs-review-credit'].some(l=>labels.has(l));
   }
@@ -32,7 +44,7 @@
     const result = new Map(submissions.map(s => [s.number, new Map()]));
     for (const item of items) {
       const number = submissionNumber(item, repo), login = item.user?.login;
-      const labels = (item.labels || []).map(l => typeof l === 'string' ? l : l.name);
+      const labels = labelsOf(item);
       if (item.pull_request || item.user?.type === 'Bot' || !/^[A-Za-z0-9-]{1,39}$/.test(login || '')) continue;
       if (!labels.includes(label) || (label === 'review' && labels.includes('review-in-progress'))) continue;
       if (!result.has(number) || authors.get(number) === login.toLowerCase()) continue;
@@ -42,7 +54,7 @@
   }
   const activeReviewers = (submissions, notices, repo) =>
     peopleBySubmission(submissions, notices.filter(n => n.state === 'open'), 'review-in-progress', repo);
-  const postedReviewers = (submissions, reviews, repo) => peopleBySubmission(submissions, reviews, 'review', repo);
+  const postedReviewers = (submissions, reviews, repo) => peopleBySubmission(submissions, reviews.filter(finished), 'review', repo);
   // Not yet reviewed first, then the longest waiting.
   function inOrder(rows, posted) {
     const reviewed = item => posted?.get(item.number)?.length ? 1 : 0;
@@ -123,7 +135,7 @@
     if(reviews.status==='fulfilled') renderReviews(done,reviews.value,repo,all);
     else done.textContent='Live list unavailable right now. Browse the issues on GitHub instead.';
   }
-  const api={field,submissionNumber,activeReviewers,postedReviewers,inOrder,issues,mount,eligible};
+  const api={forms:{'submit-work':SUBMISSION_FORM,'start-review':NOTICE_FORM,'post-review':REVIEW_FORM},field,submissionNumber,activeReviewers,postedReviewers,inOrder,issues,mount,eligible};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.CrossreviewBoard=api;
 })(globalThis);

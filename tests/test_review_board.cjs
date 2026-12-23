@@ -53,7 +53,10 @@ class Node_{constructor(tag){this.tag=tag;this.children=[]}
 globalThis.document={createElement:tag=>new Node_(tag)};
 const names=(...n)=>n.map(name=>({name})),clear=names('submission','precheck-passed','credit-cleared');
 const sub=(number,extra={})=>({number,state:'open',title:`[submission] Work ${number}`,user:{login:'maker'},labels:clear,body:'',...extra});
-const rev=(number,login,target,extra={})=>({number,state:'closed',title:'[review] #',user:{login,type:'User'},labels:names('review'),body:`### Submission issue number\n\n${target}\n`,...extra});
+const shared=require('./review_cases.json');
+const FORM=['Submission issue number','Your domain experience (optional)',"First pass, before reading the author's explanation",'Blocking problems','Other problems',"After reading the author's explanation",'What you did not check','Tools used','Supporting report type','Supporting report'];
+const written=boxes=>FORM.map(label=>`### ${label}\n\n${boxes[label]??'_No response_'}`).join('\n\n');
+const rev=(number,login,target,extra={})=>({number,state:'closed',title:'[review] #',user:{login,type:'User'},labels:names('review'),body:written({...shared.boxes,'Submission issue number':target}),...extra});
 async function show({submission=[],review=[],notices=[],refuse=''}){
   const open=new Node_('div'),done=new Node_('div'),lists={submission,review,'review-in-progress':notices};
   await board.mount({repo:'owner/project',open,done,fetcher:async url=>{const l=new URL(url).searchParams.get('labels');return {ok:l!==refuse,json:async()=>lists[l]}}});
@@ -64,6 +67,23 @@ test('a reviewed submission says so and stands after those without a review, old
   const cards=open.all('li').map(l=>l.textContent);
   assert.deepEqual(cards.map(c=>c.match(/Work \d/)[0]),['Work 4','Work 9','Work 1']);
   assert.match(cards[0],/No review posted yet\. 0 reviewers marked/);assert.match(cards[2],/Reviewed by 2 people\./);
+});
+test('the board knows the boxes of each issue form, in order',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  for(const [name,form] of Object.entries(board.forms)){
+    const text=fs.readFileSync(path.join(__dirname,'../.github/ISSUE_TEMPLATE',name+'.yml'),'utf8');
+    assert.deepEqual([...text.matchAll(/^      label: (.+)$/gm)].map(m=>m[1]),form,name);
+  }
+});
+test('the shared cases are shown as the review credit counts them',()=>{
+  for(const {name,change,counts} of shared.cases){
+    const posted=board.postedReviewers([sub(1)],[rev(20,'reader','1',{body:written({...shared.boxes,...change})})],'owner/project');
+    assert.equal(posted.get(1).length,counts?1:0,name);
+  }
+});
+test('an unfinished review does not put a submission behind the others',async()=>{
+  const {open}=await show({submission:[sub(1),sub(2)],review:[rev(20,'reader','1',{body:written({'Submission issue number':'1'})})]});
+  assert.deepEqual(open.all('li').map(l=>l.textContent.match(/Work \d(?:No review posted yet)?/)[0]),['Work 1No review posted yet','Work 2No review posted yet']);
 });
 test('reviews that cannot be loaded are not shown as none',async()=>{
   const {open,done}=await show({submission:[sub(9),sub(1)],refuse:'review'});

@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -152,6 +153,13 @@ class PrecheckTests(unittest.TestCase):
                 "[precheck.keys_in(p * (precheck.MAX_SCAN_BYTES // len(p))) for p in "
                 "('sk-', 'sk-ant-', 'xoxb-', '-----BEGIN PRIVATE ' + 'KEY-----', '-----BEGIN PRIVATE ' + 'KEY-----' + ' ' * 300)]")
         subprocess.run([sys.executable, "-B", "-c", code, str(ROOT / "tools")], check=True, timeout=30)
+
+    def test_files_in_dist_and_build_count_towards_the_limit(self):
+        crowd = {f"dist/{number}.js": "x" for number in range(9)}
+        with patch.object(precheck, "MAX_FILES", len(CLEAN) + len(crowd)):
+            self.assertEqual(self.run_check(dict(CLEAN, **crowd))["failures"], [])
+            result = self.run_check(dict(CLEAN, **crowd, **{"dist/z.js": AWS}))
+        self.assertTrue(any("too large to pre-check" in failure for failure in result["failures"]), result)
 
     def test_generated_folders_and_data_are_searched_only_for_keys(self):
         result = self.run_check(dict(CLEAN, **{"dist/bundle.json": "{not json}", "build/old.py": "def broken(:\n",

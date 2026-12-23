@@ -83,11 +83,9 @@ def check(root):
     failures, warnings, info = [], [], []
     files, built, skipped, unread = [], [], set(), Counter()
     for path in walk(root, skipped):
-        if BUILT_DIRS.intersection(path.relative_to(root).parts[:-1]):
-            built.append(path)
-            continue
-        files.append(path)
-        if len(files) > MAX_FILES:
+        in_built = BUILT_DIRS.intersection(path.relative_to(root).parts[:-1])
+        (built if in_built else files).append(path)
+        if len(files) + len(built) > MAX_FILES:
             failures.append(f"more than {MAX_FILES} files; too large to pre-check")
             break
     names = {p.relative_to(root).as_posix().lower() for p in files}
@@ -100,7 +98,7 @@ def check(root):
         warnings.append("no tests found")
 
     total = read = keys_only = 0
-    for index, path in enumerate(files + built[:MAX_FILES]):
+    for index, path in enumerate(files + built):
         rel = quoted(path.relative_to(root).as_posix())
         suffix = path.suffix.lower()
         in_built = index >= len(files)
@@ -150,8 +148,6 @@ def check(root):
         summary.append(f"file types not read: {kinds}{' and others' if len(unread) > 20 else ''}")
     if skipped:
         summary.append(f"folders left out: {', '.join(quoted(name) for name in sorted(skipped))}")
-    if len(built) > MAX_FILES:
-        summary.append(f"files in dist or build not read: {len(built) - MAX_FILES}")
     info = summary + info
     return {"status": "fail" if failures else "pass", "failures": failures, "warnings": warnings, "info": info}
 
