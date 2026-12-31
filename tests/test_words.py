@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = re.compile(r"(?<![\w.:|/&=-])(?:[Ww]e|[Oo]urs?|[Uu]s|[Oo]urselves)(?=(?:['’](?:re|ve|ll|d))?(?![\w-]))")
-OWN = ("*.md", "docs/*.html", "docs/*.js", "docs/media/*.md", "review-templates/*.md", "tools/*.py",
+OWN = ("*.md", "docs/*.html", "docs/*.js", "docs/*.txt", "docs/media/*.md", "review-templates/*.md", "tools/*.py",
        ".github/ISSUE_TEMPLATE/*.yml", ".github/workflows/*.yml")
 
 

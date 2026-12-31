@@ -100,6 +100,11 @@ h2, h3, p { margin-top: 0; }
 .queue-grid li a:hover, .content p a:hover { color: var(--accent); }
 .queue-grid li a.pick { display: inline-block; margin: 6px 20px 0 0; padding: 9px 14px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); text-decoration: none; }
 .queue-grid li a.pick:hover { background: var(--accent); color: #182112; }
+.queue-grid li .agent-line { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 3px; background: #111a16e6; }
+.agent-line code { display: block; font: 12px/1.7 ui-monospace, monospace; color: var(--paper); }
+.agent-line button { margin-top: 10px; padding: 7px 12px; border: 1px solid var(--accent); border-radius: 3px; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.agent-line button:hover { background: var(--accent); color: #182112; }
+.agent-line button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 footer { border-top: 1px solid var(--line); padding: 38px 0 48px; display: flex; justify-content: space-between; align-items: end; gap: 28px; }
 footer .wordmark { font-size: 24px; }
 footer p { font-size: 11px; line-height: 1.7; margin: 14px 0 0; color: #a2ada7; }

@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const SHOWN = 12;
+  const GUIDE = 'https://nmairesearch.com/crossreview/review.txt';
   const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
   const SUBMISSION_FORM = ['Project domain (optional)', 'Repository URL', 'What it claims to do', 'Preferred supporting report (optional)',
     'AI tools used', 'Problems you already know about', 'Terms'];
@@ -21,6 +22,22 @@
     });
     const value = lines.join('\n').trim();
     return value === '_No response_' ? '' : value;
+  }
+  // As parse_repo_url in tools/reciprocity.py: one GitHub address, or none.
+  function repoAddress(body) {
+    const found = new Set();
+    for (const word of field(body, 'Repository URL').split(/\s+/).filter(w => /github\.com/i.test(w))) {
+      const match = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})(?:[/?#]\S*)?$/i.exec(word.replace(/^[<>]+|[<>]+$/g, ''));
+      const name = match ? match[2].replace(/\.git$/, '') : '';
+      if (['', '.', '..'].includes(name)) return null;
+      found.add(`https://github.com/${match[1]}/${name}`);
+    }
+    return found.size === 1 ? [...found][0] : null;
+  }
+  // The line a visitor hands to an agent holds the number and the address, never the author's own words.
+  function agentLine(item) {
+    const address = repoAddress(item.body);
+    return address && `Read ${GUIDE} and help me review Crossreview submission #${item.number}: ${address}`;
   }
   const labelsOf = issue => (issue.labels || []).map(l => typeof l === 'string' ? l : l.name);
   // A review counts once these boxes are filled, as in review_target of tools/reciprocity.py.
@@ -81,6 +98,15 @@
   function paragraph(...parts) {
     const p=document.createElement('p');p.append(...parts);return p;
   }
+  function forAgent(line) {
+    const code=document.createElement('code'), button=document.createElement('button');
+    code.textContent=line;button.type='button';button.textContent='Copy for your agent';
+    button.onclick=async()=>{
+      try {await navigator.clipboard.writeText(line);button.textContent='Copied';}
+      catch {button.textContent='Not copied: select the line instead';}
+    };
+    const p=paragraph(code,button);p.className='agent-line';return p;
+  }
   const allOpen = repo => `https://github.com/${repo}/issues?`+new URLSearchParams({q:'is:issue is:open label:submission'});
   function entry(item, repo, title, perspective) {
     const li=document.createElement('li');
@@ -106,6 +132,8 @@
       li.append(paragraph(`${reviewed} ${busy}`),paragraph(
         link('Pick up this review',form('start-review.yml',`[review in progress] #${n}`),'pick'),' ',
         link('Post your review',form('post-review.yml',`[review] #${n}`))));
+      const line=agentLine(item);
+      if(line) li.append(forAgent(line));
       list.append(li);
     }
     el.replaceChildren(list);
@@ -135,7 +163,7 @@
     if(reviews.status==='fulfilled') renderReviews(done,reviews.value,repo,all);
     else done.textContent='Live list unavailable right now. Browse the issues on GitHub instead.';
   }
-  const api={forms:{'submit-work':SUBMISSION_FORM,'start-review':NOTICE_FORM,'post-review':REVIEW_FORM},field,submissionNumber,activeReviewers,postedReviewers,inOrder,issues,mount,eligible};
+  const api={forms:{'submit-work':SUBMISSION_FORM,'start-review':NOTICE_FORM,'post-review':REVIEW_FORM},field,submissionNumber,activeReviewers,postedReviewers,inOrder,issues,mount,eligible,repoAddress,agentLine};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.CrossreviewBoard=api;
 })(globalThis);
