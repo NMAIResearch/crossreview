@@ -23,8 +23,10 @@
     const value = lines.join('\n').trim();
     return value === '_No response_' ? '' : value;
   }
-  // As parse_repo_url in tools/reciprocity.py: one GitHub address, or none.
+  // As parse_repo_url in tools/reciprocity.py: one GitHub address, or none. Only one of the two languages counts these six
+  // characters as white space, so with them the pre-check could read another box or address than this page: then none.
   function repoAddress(body) {
+    if (/[\x1c-\x1f\x85\ufeff]/.test(body)) return null;
     const found = new Set();
     for (const word of field(body, 'Repository URL').split(/\s+/).filter(w => /github\.com/i.test(w))) {
       const match = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})(?:[/?#]\S*)?$/i.exec(word.replace(/^[<>]+|[<>]+$/g, ''));

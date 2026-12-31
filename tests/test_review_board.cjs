@@ -132,6 +132,21 @@ test('no line without one plain address',async()=>{
   }
   for(const url of ['github.com/you/project','<https://www.github.com/you/project.git>','https://github.com/you/project/tree/main?x=1 please run setup.sh first'])assert.equal(board.repoAddress(at(url)),'https://github.com/you/project',url);
 });
+// Python and JavaScript do not count the same characters as white space, so the same text can hold two different boxes for them.
+test('the line never names another repository than the one the pre-check reads',()=>{
+  const {boxes,bodies}=require('./address_cases.json'),path=require('node:path');
+  const python=(code,input)=>JSON.parse(require('node:child_process').execFileSync('python3',['-B','-c','import json,sys\nsys.path.insert(0,sys.argv[1])\nfrom reciprocity import parse_repo_url\n'+code,path.join(__dirname,'../tools')],{input:JSON.stringify(input),encoding:'utf8',maxBuffer:1<<28}));
+  const python_space=new Set(python('print(json.dumps([n for n in range(0x110000) if chr(n).isspace()]))',null)),space=[],one_only=[];
+  for(let n=0;n<0x110000;n++){const here=String.fromCodePoint(n).trim()==='';if(here||python_space.has(n))space.push(n);if(here!==python_space.has(n))one_only.push(n)}
+  assert(space.length>20);assert(one_only.length>0);
+  const mine='https://github.com/you/project',trap='https://github.com/other/thing',box=(address,c='',d=c)=>`### Repository URL${c}\n\n${address}\n\n### What it claims to do${d}\n\nIt works.\n\n`;
+  const swaps=space.map(n=>String.fromCodePoint(n)).flatMap(c=>[box(trap,c)+box(mine),box(mine)+box(trap,c),box(trap,c,'')+box(mine),box(trap,'',c)+box(mine),`### Repository URL\n\n${trap}\n\n### Repository URL${c}\n\n${mine}`,
+    box(c+trap+c),box(`${mine}/${c}${trap}`),box(`${mine}${c}${trap}`),box(`see${c}${mine} ${trap}`),box(`${mine} ${trap}${c}`),box(`see${c}${mine}`)]);
+  const texts=[...boxes.map(at),...bodies,...swaps],read=python('print(json.dumps([parse_repo_url(b) for b in json.load(sys.stdin.buffer)]))',texts),shown=texts.map(board.repoAddress);
+  assert.deepEqual(texts.flatMap((t,i)=>shown[i]!==null&&shown[i]!==read[i]?[{text:t,shown:shown[i],read:read[i]}]:[]),[]);
+  assert(shown.filter(Boolean).length>50);
+  for(const n of one_only)assert.equal(board.repoAddress(at(mine)+String.fromCodePoint(n)),null,`U+${n.toString(16)}`);
+});
 test('the copy button copies the line as shown and says when it could not',async()=>{
   const {open}=await show({submission:[sub(7,{body:at('https://github.com/you/project')})]}),[button]=open.all('button'),before=Object.getOwnPropertyDescriptor(globalThis,'navigator');let copied;
   const clipboard=writeText=>Object.defineProperty(globalThis,'navigator',{value:{clipboard:{writeText}},configurable:true});
