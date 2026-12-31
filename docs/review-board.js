@@ -36,8 +36,9 @@
     }
     return found.size === 1 ? [...found][0] : null;
   }
-  // The line a visitor hands to an agent holds the number and the address, never the author's own words.
+  // The line a visitor hands to an agent holds the number and the address, and no text of the author's but the names in that address.
   function agentLine(item) {
+    if (!Number.isSafeInteger(item.number) || item.number < 1) return null;
     const address = repoAddress(item.body);
     return address && `Read ${GUIDE} and help me review Crossreview submission #${item.number}: ${address}`;
   }
@@ -100,12 +101,13 @@
   function paragraph(...parts) {
     const p=document.createElement('p');p.append(...parts);return p;
   }
-  function forAgent(line) {
+  function forAgent(line, number) {
     const code=document.createElement('code'), button=document.createElement('button');
-    code.textContent=line;button.type='button';button.textContent='Copy for your agent';
+    const say=text=>{button.textContent=text;button.ariaLabel=`${text}: submission #${number}`};
+    code.textContent=line;button.type='button';say('Copy for your agent');
     button.onclick=async()=>{
-      try {await navigator.clipboard.writeText(line);button.textContent='Copied';}
-      catch {button.textContent='Not copied: select the line instead';}
+      try {await navigator.clipboard.writeText(line);say('Copied');}
+      catch {say('Not copied: select the line instead');}
     };
     const p=paragraph(code,button);p.className='agent-line';return p;
   }
@@ -135,7 +137,7 @@
         link('Pick up this review',form('start-review.yml',`[review in progress] #${n}`),'pick'),' ',
         link('Post your review',form('post-review.yml',`[review] #${n}`))));
       const line=agentLine(item);
-      if(line) li.append(forAgent(line));
+      if(line) li.append(forAgent(line,n));
       list.append(li);
     }
     el.replaceChildren(list);
