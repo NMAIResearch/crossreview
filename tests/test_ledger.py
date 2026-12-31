@@ -168,22 +168,100 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(state["reviews_given"], 1)
 
     def test_first_submission_stays_free_when_later_submissions_owe_reviews(self):
-        rows = [submission(3, "alice"), submission(1, "alice"), submission(2, "alice")]
+        rows = [submission(4, "alice"), submission(2, "alice"), submission(3, "alice"), submission(1, "bob")]
         state = reciprocity.ledger(rows)["alice"]
         self.assertFalse(state["ok"])
-        self.assertEqual(state["eligible_submissions"], [1])
+        self.assertEqual(state["eligible_submissions"], [2])
 
     def test_review_unlocks_only_the_next_submission(self):
-        rows = [submission(1, "alice"), submission(2, "alice"), submission(3, "alice"), submission(4, "bob"), review(5, "alice", 4)]
-        self.assertEqual(reciprocity.ledger(rows)["alice"]["eligible_submissions"], [1, 2])
+        rows = [submission(1, "bob"), submission(2, "carol"), submission(3, "alice"), submission(4, "alice"), submission(5, "alice"), review(6, "alice", 1)]
+        self.assertEqual(reciprocity.ledger(rows)["alice"]["eligible_submissions"], [3, 4])
+
+    def test_an_author_alone_needs_no_reviews_and_keeps_every_place(self):
+        alone = [submission(number, "alice") for number in (1, 2, 3)]
+        self.assertEqual(reciprocity.ledger(alone)["alice"]["eligible_submissions"], [1, 2, 3])
+        others = alone + [submission(4, "bob"), submission(5, "carol"), submission(6, "alice")]
+        state = reciprocity.ledger(others)["alice"]
+        self.assertEqual((state["ok"], state["eligible_submissions"]), (False, [1, 2, 3]))
+        # The places given while alone are not owed afterwards: one review clears the next submission.
+        self.assertEqual(reciprocity.ledger(others + [review(7, "alice", 4)])["alice"]["eligible_submissions"], [1, 2, 3, 6])
+
+    def test_a_review_that_leaves_nothing_to_review_clears_all_that_wait(self):
+        rows = [submission(1, "bob"), submission(2, "alice"), submission(3, "alice"), submission(4, "alice")]
+        self.assertEqual(reciprocity.ledger(rows)["alice"]["eligible_submissions"], [2])
+        rows += [review(5, "alice", 1), submission(6, "alice"), submission(7, "carol"), submission(8, "alice")]
+        self.assertEqual(reciprocity.ledger(rows)["alice"]["eligible_submissions"], [2, 3, 4, 6])
+
+    def test_a_review_given_is_used_once(self):
+        rows = [submission(1, "alice"), submission(2, "bob"), review(3, "alice", 2), submission(4, "alice"),
+                submission(5, "carol"), submission(6, "alice")]
+        self.assertEqual(reciprocity.ledger(rows)["alice"]["eligible_submissions"], [1, 4])
+
+    def test_an_issue_that_is_both_submission_and_review_is_two_events(self):
+        both = {**review(3, "alice", 1), "labels": [{"name": "review"}, {"name": "submission"}]}
+        rows = [submission(1, "bob"), submission(2, "carol"), both, submission(4, "alice")]
+        state = reciprocity.ledger(rows)["alice"]
+        self.assertEqual((state["reviews_given"], state["eligible_submissions"]), (1, [3, 4]))
+        self.assertEqual(reciprocity.ledger([rows[0], rows[2], rows[3]])["alice"]["eligible_submissions"], [3, 4])
+
+    def test_a_review_counts_from_its_number_and_never_before_its_target(self):
+        rows = [submission(1, "bob"), submission(2, "alice"), submission(4, "alice"), submission(5, "carol"), submission(6, "alice")]
+        # Opened as number 3 and finished by an edit after number 6: it still counts from 3.
+        self.assertEqual(reciprocity.ledger(rows + [review(3, "alice", 1)])["alice"]["eligible_submissions"], [2, 4])
+        # Number 2 was edited to point at number 5. It is no credit before 5, so number 3 does not use it up.
+        early = [submission(1, "alice"), review(2, "alice", 5), submission(3, "alice"), submission(4, "bob"),
+                 submission(5, "carol"), submission(6, "alice")]
+        self.assertEqual(reciprocity.ledger(early)["alice"]["eligible_submissions"], [1, 3, 6])
+
+    def test_what_can_make_a_submission_wait_again(self):
+        """The credit follows the issues as they stand. These are the changes the README names."""
+        def places(rows): return reciprocity.ledger(rows)["alice"]["eligible_submissions"]
+        reviewed = [submission(1, "bob"), submission(2, "carol"), submission(3, "alice"), submission(4, "alice"), review(5, "alice", 1)]
+        self.assertEqual(places(reviewed), [3, 4])
+        self.assertEqual(places(reviewed[:-1]), [3])                                     # the review is deleted
+        self.assertEqual(places(reviewed[1:]), [3])                                      # its target is deleted
+        self.assertEqual(places([{**reviewed[0], "state": "closed"}] + reviewed[1:]), [3, 4])  # a closed target still counts
+        edited = {**reviewed[-1], "body": reviewed[-1]["body"].replace("Runtime behaviour.", "")}
+        self.assertEqual(places(reviewed[:-1] + [edited]), [3])                          # an edit empties a box
+        for labels in ([], [{"name": "review"}, {"name": "review-in-progress"}]):         # a label changes
+            self.assertEqual(places(reviewed[:-1] + [{**reviewed[-1], "labels": labels}]), [3])
+        closed = [{**submission(1, "bob"), "state": "closed"}, submission(2, "alice"), submission(3, "alice"), submission(4, "carol")]
+        self.assertEqual(places(closed), [2, 3])
+        self.assertEqual(places([submission(1, "bob")] + closed[1:]), [2])                # another author's is reopened
+
+    def test_a_review_that_names_another_submission_later_can_cost_places(self):
+        """One review counts before and after the edit; the order of the numbers makes the difference."""
+        rows = [submission(1, "bob")] + [submission(number, "alice") for number in range(2, 7)] + [submission(8, "carol")]
+        before, after = (reciprocity.ledger(rows + [review(7, "alice", target)])["alice"] for target in (1, 8))
+        self.assertEqual((before["reviews_given"], before["eligible_submissions"]), (1, [2, 3, 4, 5, 6]))
+        self.assertEqual((after["reviews_given"], after["eligible_submissions"]), (1, [2, 3]))
+
+    def test_an_older_issue_that_becomes_a_submission_later_can_cost_places(self):
+        def places(rows): return reciprocity.ledger(rows)["alice"]["eligible_submissions"]
+        def plain(number, author): return {**submission(number, author), "labels": []}
+        own = [submission(1, "bob"), plain(2, "alice"), submission(3, "alice")]
+        self.assertEqual(places(own), [3])
+        self.assertEqual(places([own[0], submission(2, "alice"), own[2]]), [2])           # the author's own older issue
+        other = [plain(1, "bob"), submission(2, "alice"), submission(3, "alice")]
+        self.assertEqual(places(other), [2, 3])
+        self.assertEqual(places([submission(1, "bob")] + other[1:]), [2])                 # another author's older issue
+        reviewed = [submission(1, "bob"), submission(2, "carol"), submission(3, "alice"), submission(4, "alice"), review(5, "alice", 1)]
+        self.assertEqual(places(reviewed), [3, 4])
+        self.assertEqual(places([plain(1, "bob")] + reviewed[1:]), [3])                   # the reviewed submission loses its label
+
+    def test_a_closed_submission_does_not_wait_for_a_review(self):
+        rows = [{**submission(1, "bob"), "state": "open"}, submission(2, "alice"), submission(3, "alice")]
+        self.assertFalse(reciprocity.ledger(rows)["alice"]["ok"])
+        rows[0]["state"] = "closed"
+        self.assertTrue(reciprocity.ledger(rows)["alice"]["ok"])
 
     def test_distinct_other_author_review_clears_second_submission(self):
-        rows = [submission(1, "alice"), submission(2, "alice"), submission(3, "bob"), review(4, "alice", 3)]
+        rows = [submission(1, "bob"), submission(2, "carol"), submission(3, "alice"), submission(4, "alice"), review(5, "alice", 1)]
         self.assertTrue(reciprocity.ledger(rows)["alice"]["ok"])
 
     def test_self_missing_and_duplicate_reviews_do_not_inflate_credit(self):
-        rows = [submission(1, "Alice"), submission(2, "alice"), submission(3, "alice"), submission(4, "bob"),
-                review(5, "alice", 1), review(6, "alice", 999), review(7, "alice", 4), review(8, "ALICE", 4)]
+        rows = [submission(1, "bob"), submission(2, "carol"), submission(3, "Alice"), submission(4, "alice"), submission(5, "alice"),
+                review(6, "alice", 3), review(7, "alice", 999), review(8, "alice", 1), review(9, "ALICE", 1)]
         state = reciprocity.ledger(rows)["alice"]
         self.assertEqual(state["reviews_given"], 1)
         self.assertFalse(state["ok"])
@@ -200,9 +278,9 @@ class LedgerTests(unittest.TestCase):
                 self.assertEqual(state["reviews_given"], 0)
 
     def test_deleting_or_breaking_review_revokes_available_credit(self):
-        rows = [submission(1, "alice"), submission(2, "alice"), submission(3, "bob")]
+        rows = [submission(1, "bob"), submission(2, "alice"), submission(3, "alice")]
         self.assertFalse(reciprocity.ledger(rows)["alice"]["ok"])
-        self.assertTrue(reciprocity.ledger(rows + [review(4, "alice", 3)])["alice"]["ok"])
+        self.assertTrue(reciprocity.ledger(rows + [review(4, "alice", 1)])["alice"]["ok"])
 
     def test_pagination_retrieves_all_pages(self):
         batches = [io.BytesIO(json.dumps([submission(i, "alice") for i in range(100)]).encode()), io.BytesIO(b"[]")]

@@ -67,7 +67,18 @@ Both reports accompany the same peer-review findings: claim verdicts, evidence, 
 
 ## Review credit
 
-Your first submission needs no earlier review. Each later submission needs a review of another author's submission. Submission places are allocated in issue-number order, including closed submissions. Duplicate reviews of the same submission earn one credit, including when they use different report types, and an in-progress notice earns none. The automatic ledger checks links and required fields, including a recognised report type and a non-empty supporting report. Review quality and misuse require human judgement; a mechanically complete review is not an endorsement. If your review does not count because something is missing, a comment on it says what.
+Your first submission needs no earlier review. Each later submission needs a review of another author's submission. If there is no open submission by another author, or you have reviewed them all, you owe no review. A review clears your oldest submission that waits, or all of them if it leaves nothing for you to review. Open submissions that the board does not show yet count too; [GitHub lists them all](https://github.com/NMAIResearch/crossreview/issues?q=is%3Aissue+is%3Aopen+label%3Asubmission).
+
+The credit is worked out anew each time, from the issues as they stand, in the order of their numbers. Your closed submissions count, and a review finished later counts from its own number, but never before the submission it is about. A new submission by somebody else does not take a place away from you. A submission can wait again:
+
+- if the review behind it is deleted, marked as in progress, or edited so that it no longer counts or names another submission;
+- if the submission you reviewed is deleted or loses its label;
+- if a closed submission by another author is reopened;
+- if an older issue, your own included, becomes a submission later.
+
+Each GitHub account counts by itself.
+
+Duplicate reviews of the same submission earn one credit, including when they use different report types, and an in-progress notice earns none. The automatic ledger checks links and required fields, including a recognised report type and a non-empty supporting report. Review quality and misuse require human judgement; a mechanically complete review is not an endorsement. If an open review does not count because something is missing, a comment on it says what.
 
 For each submission, the board shows how many different GitHub accounts have posted a review, and how many have an open Start a review notice. A notice is declared activity, not proof that work is underway. Missing or incomplete API data is shown as unavailable. All issue forms, reviews and notices are public on GitHub.
 

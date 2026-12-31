@@ -7,7 +7,7 @@ on:
 
 concurrency:
   # The condition is the job's own: a run that will be skipped must not push out a waiting ledger run.
-  group: ${{ (github.event_name == 'workflow_dispatch' || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && (github.event.label.name == 'submission' || github.event.label.name == 'review')) || ((github.event.action != 'labeled' && github.event.action != 'unlabeled') && (contains(github.event.issue.labels.*.name, 'submission') || contains(github.event.issue.labels.*.name, 'review')))) && 'crossreview-credit' || format('crossreview-credit-skipped-{0}', github.run_id) }}
+  group: ${{ (github.event_name == 'workflow_dispatch' || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && (github.event.label.name == 'submission' || github.event.label.name == 'review' || (github.event.label.name == 'review-in-progress' && contains(github.event.issue.labels.*.name, 'review')))) || ((github.event.action != 'labeled' && github.event.action != 'unlabeled') && (contains(github.event.issue.labels.*.name, 'submission') || contains(github.event.issue.labels.*.name, 'review')))) && 'crossreview-credit' || format('crossreview-credit-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   credit:
-    if: github.event_name == 'workflow_dispatch' || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && (github.event.label.name == 'submission' || github.event.label.name == 'review')) || ((github.event.action != 'labeled' && github.event.action != 'unlabeled') && (contains(github.event.issue.labels.*.name, 'submission') || contains(github.event.issue.labels.*.name, 'review')))
+    if: github.event_name == 'workflow_dispatch' || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && (github.event.label.name == 'submission' || github.event.label.name == 'review' || (github.event.label.name == 'review-in-progress' && contains(github.event.issue.labels.*.name, 'review')))) || ((github.event.action != 'labeled' && github.event.action != 'unlabeled') && (contains(github.event.issue.labels.*.name, 'submission') || contains(github.event.issue.labels.*.name, 'review')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

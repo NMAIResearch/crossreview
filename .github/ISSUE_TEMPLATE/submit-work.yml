@@ -1,5 +1,5 @@
 name: Submit AI work for review
-description: Ask for a review of something you made with AI. After your first, each submission needs one review you have given.
+description: Ask for a review of something you made with AI. After your first, each submission needs one review you have given, as long as there is an open one by someone else that you have not reviewed.
 title: "[submission] "
 labels: ["submission"]
 body:
@@ -9,6 +9,8 @@ body:
         **Before you submit: everything here is public.** The issue and linked project folder are public on GitHub. Use a public, fictional or redacted example; keep confidential client, patient, pupil and employer material out of both your submission and anything you give an AI assistant.
 
         Documents are welcome; code is not required. You need a GitHub account and a public repository (a public project folder) with a README file at the top level. The pre-check does not read PDF, Word, spreadsheet or image contents or look for personal information.
+
+        Review credit is worked out again from the issues as they stand, so a submission can wait again later, for example when a review is deleted or changed. The [README](https://github.com/NMAIResearch/crossreview#review-credit) has the whole rule.
   - type: input
     id: domain
     attributes:
@@ -60,7 +62,7 @@ body:
     attributes:
       label: Terms
       options:
-        - label: I will give one review for each submission after my first.
+        - label: I will give one review for each submission after my first, as long as there is someone else's open work I have not reviewed.
           required: true
         - label: The repository contains no passwords, keys or personal data that should not be public.
           required: true

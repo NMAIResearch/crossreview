@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Review-credit rule: the first submission is free; each later one needs one review given.
+"""Review-credit rule: the first submission is free; each later one needs one review given,
+unless there is nothing by another author left to review.
 
-Library use: credit_status(submissions, reviews_given) and parse_repo_url(issue_body).
+Library use: credit_status(own, others, reviews) and parse_repo_url(issue_body).
 
 Command use, inside a GitHub Action:
   reciprocity.py AUTHOR
@@ -35,14 +36,32 @@ REVIEW_FORM = ("Submission issue number", "Your domain experience (optional)",
                "Supporting report type", "Supporting report")
 
 
-def credit_status(submissions, reviews_given, free=FREE_SUBMISSIONS):
-    """Return the credit decision for an author, counting the submission being checked."""
-    if submissions < 0 or reviews_given < 0:
-        raise ValueError("counts cannot be negative")
-    needed = max(0, submissions - free)
-    balance = reviews_given - needed
-    return {"submissions": submissions, "reviews_given": reviews_given, "free": free,
-            "reviews_needed": needed, "balance": balance, "ok": balance >= 0}
+def credit_status(own, others, reviews):
+    """Return an author's credit decision, worked out from issue numbers alone.
+
+    own: the author's submissions. others: the submissions of other authors that count as work to review.
+    reviews: for each submission the author has reviewed, the number of the first review that counts.
+    Submissions and reviews are read in number order. The first submission is free. A later one uses up a
+    review given, or needs none if at that point nothing by others is left to review. Otherwise it waits: the
+    next review clears the oldest one that waits, and a review that leaves nothing to review clears them all.
+    A review counts from its own number, and never before the submission it is about. An issue that is both a
+    review and a submission is read as two events, the review first.
+    """
+    own = sorted(own)
+    done = {target: max(number, target) for target, number in reviews.items()}
+    cleared, waiting, unused = own[:FREE_SUBMISSIONS], [], 0
+    for number, is_submission in sorted([(number, False) for number in done.values()]
+                                        + [(number, True) for number in own[FREE_SUBMISSIONS:]]):
+        if is_submission:
+            waiting.append(number)
+        else:
+            unused += 1
+        nothing_left = all(done.get(other, number + 1) <= number for other in others if other < number)
+        while waiting and (unused or nothing_left):
+            cleared.append(waiting.pop(0))
+            unused = max(0, unused - 1)
+    return {"submissions": len(own), "reviews_given": len(reviews), "free": FREE_SUBMISSIONS,
+            "ok": not waiting, "eligible_submissions": sorted(cleared)}
 
 
 def parse_repo_url(body):
@@ -145,7 +164,11 @@ def uncounted(issues, repo=None):
 
 
 def ledger(issues, repo=None):
-    """Count distinct, linked reviews of other authors; content quality remains manual."""
+    """Count distinct, linked reviews of other authors; content quality remains manual.
+
+    The issues are read as they stand now. A closed submission by another author is no work to review; an open
+    one is, whether or not the board shows it.
+    """
     submissions = submissions_of(issues)
     authored, reviewed = {}, {}
     for item in submissions.values():
@@ -154,14 +177,13 @@ def ledger(issues, repo=None):
     for item in reviews_of(issues):
         target = review_target(item, submissions, repo)[0]
         if target:
-            reviewed.setdefault(item["user"]["login"].lower(), set()).add(target)
+            first = reviewed.setdefault(item["user"]["login"].lower(), {})
+            first[target] = min(item["number"], first.get(target, item["number"]))
     result = {}
     for author, numbers in authored.items():
-        numbers.sort()
-        given = len(reviewed.get(author, set()))
-        state = credit_status(len(numbers), given)
-        state["eligible_submissions"] = numbers[:FREE_SUBMISSIONS + given]
-        result[author] = state
+        others = [number for number, item in submissions.items()
+                  if number not in numbers and item.get("state") != "closed"]
+        result[author] = credit_status(numbers, others, reviewed.get(author, {}))
     return result
 
 
@@ -213,7 +235,7 @@ def main(argv):
         print("GITHUB_REPOSITORY and GITHUB_TOKEN are required", file=sys.stderr)
         return 2
     author = argv[1]
-    status = ledger(fetch_issues(repo, token), repo).get(author.lower(), credit_status(0, 0))
+    status = ledger(fetch_issues(repo, token), repo).get(author.lower(), credit_status([], [], {}))
     print(json.dumps(status))
     return 0
 

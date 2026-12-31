@@ -225,20 +225,19 @@ class PrecheckTests(unittest.TestCase):
 
 class CreditTests(unittest.TestCase):
     def test_first_submission_is_free(self):
-        self.assertTrue(reciprocity.credit_status(1, 0)["ok"])
+        self.assertTrue(reciprocity.credit_status([2], [1], {})["ok"])
 
     def test_second_submission_needs_one_review(self):
-        self.assertFalse(reciprocity.credit_status(2, 0)["ok"])
-        self.assertTrue(reciprocity.credit_status(2, 1)["ok"])
+        self.assertFalse(reciprocity.credit_status([2, 3], [1], {})["ok"])
+        self.assertTrue(reciprocity.credit_status([2, 3], [1], {1: 4})["ok"])
 
-    def test_balance_counts_owed_reviews(self):
-        status = reciprocity.credit_status(4, 1)
-        self.assertEqual(status["reviews_needed"], 3)
-        self.assertEqual(status["balance"], -2)
+    def test_second_submission_needs_none_when_there_is_nothing_to_review(self):
+        self.assertTrue(reciprocity.credit_status([1, 2], [], {})["ok"])
+        self.assertTrue(reciprocity.credit_status([1, 2], [3], {})["ok"])
 
-    def test_negative_counts_rejected(self):
-        with self.assertRaises(ValueError):
-            reciprocity.credit_status(-1, 0)
+    def test_no_submission_owes_nothing(self):
+        status = reciprocity.credit_status([], [], {})
+        self.assertEqual((status["ok"], status["eligible_submissions"]), (True, []))
 
 
 def form(address, domain="_No response_", claims="1. It works."):

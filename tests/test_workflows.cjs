@@ -71,6 +71,7 @@ test('a skipped pre-check run has a group of its own',()=>{
 });
 test('a skipped credit run has a group of its own',()=>{
   for(const [real,...a] of [[true,'opened',['submission']],[true,'closed',['review']],[true,'labeled',['review'],'review'],[true,'unlabeled',[],'submission'],
+    [true,'labeled',['review','review-in-progress'],'review-in-progress'],[true,'unlabeled',['review'],'review-in-progress'],[false,'labeled',['review-in-progress'],'review-in-progress'],
     [false,'labeled',['submission'],'question'],[false,'opened',['review-in-progress']],[false,'edited',[]]]){
     assert.equal(expression('credit.yml','if',event(...a)),real,a.join(' '));
     assert.equal(expression('credit.yml','group',event(...a)),real?'crossreview-credit':'crossreview-credit-skipped-777',a.join(' '));
