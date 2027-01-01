@@ -182,10 +182,27 @@ test('the copy button copies the line as shown and says when it could not',async
     clipboard(async()=>{throw new Error('refused')});await button.onclick();assert.match(button.textContent,/^Not copied/);assert.equal(label(button),'Not copied: select the line instead (submission #7)');
   }finally{if(before)Object.defineProperty(globalThis,'navigator',before);else delete globalThis.navigator}
 });
-test('the steps for an agent name every box of the review form, in order, and the present verdicts',()=>{
+test('the steps, the guide and the sentence above the board set an agent the same limits',()=>{
+  const fs=require('node:fs'),path=require('node:path'),read=f=>fs.readFileSync(path.join(__dirname,'../docs',f),'utf8'),plain=t=>t.replace(/<[^>]+>/g,'').replace(/\s+/g,' ');
+  const page=read('index.html'),steps=plain(read('review.txt')),guide=plain(page.match(/<pre [^>]*>(.*?)<\/pre>/s)[1]),sentence=plain(page.match(/<p class="lead">Reviewing with an AI agent\?.*?<\/p>/s)[0]);
+  const limits=[/GitHub|github\.com/,/nmairesearch\.com\/crossreview|this site/,/opens? (any |an)other site/,/saves? a file/,/runs? a script of (its|your) own/,/never (to )?clone or install/i,/run its code/,/post(ed)?, upload(ed)?, changed? or closed?/i,/exact text/];
+  for(const [name,text] of Object.entries({steps,guide,sentence}))for(const limit of limits)assert.match(text,limit,name);
+  for(const words of ['Ask once, only what they have not told you yet, and wait:','If you cannot wait for an answer, end here','do not call it blind','stop asking','Keep private things out'])assert(steps.includes(words),words);
+});
+test('the filter in the steps ends a submission before the author\'s own problems',()=>{
+  const fs=require('node:fs'),path=require('node:path'),guide=fs.readFileSync(path.join(__dirname,'../docs/review.txt'),'utf8'),form=board.forms['submit-work'],end=form.indexOf(guide.match(/sed '\/\^### (.+?)\/,\$d'/)[1]);
+  assert(end>form.indexOf('What it claims to do')&&end<form.indexOf('Problems you already know about'));
+});
+test('the steps for an agent name every box of the review form, in order, whole addresses and the present verdicts',()=>{
   const fs=require('node:fs'),path=require('node:path'),root=path.join(__dirname,'..'),guide=fs.readFileSync(path.join(root,'docs/review.txt'),'utf8');
-  const boxes=guide.slice(guide.indexOf('5. FILL IN'),guide.indexOf('6. SHOW IT')).split('\n').filter(l=>/^  \S.{0,37}(  |$)/.test(l)&&!l.startsWith('  Its boxes')).map(l=>l.slice(0,40).trim());
-  let from=-1;for(const box of board.forms['post-review']){const start=box.split(' ').slice(0,3).join(' '),i=boxes.findIndex((b,j)=>j>from&&b.startsWith(start));assert(i>from,box);from=i}
+  const boxes=[];
+  for(const l of guide.slice(guide.indexOf('5. FILL IN'),guide.indexOf('6. SHOW IT')).split('\n')){
+    if(/^  \S.{0,37}(  |$)/.test(l)&&!l.startsWith('  Its boxes'))boxes.push(l.slice(0,40).trim());
+    else if(/^    \S/.test(l)&&!l.includes('https:'))boxes[boxes.length-1]+=' '+l.trim();
+  }
+  let from=-1;for(const box of board.forms['post-review']){const i=boxes.findIndex((b,j)=>j>from&&b===box);assert(i>from,box);from=i}
   const rubric=fs.readFileSync(path.join(root,'RUBRIC.md'),'utf8');
   for(const [,verdict] of rubric.matchAll(/^- \*\*([a-z ]+)\*\*:/gm))assert(guide.replace(/\s+/g,' ').includes(verdict),verdict);
+  const files=[...guide.matchAll(/(\S*?)((?:review-templates\/)?[A-Z_]+\.md)/g)].filter(([,,file])=>!['AGENTS.md','CLAUDE.md'].includes(file));assert(files.length>2);
+  for(const [all,before,file] of files){assert.equal(before,'https://raw.githubusercontent.com/NMAIResearch/crossreview/main/',all);assert(fs.existsSync(path.join(root,file)),file)}
 });
