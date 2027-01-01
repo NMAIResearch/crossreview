@@ -22,11 +22,11 @@
   // As issue_field in tools/reciprocity.py: only the form's own headings, in form order, end a box.
   function field(body, label, form = SUBMISSION_FORM.includes(label) ? SUBMISSION_FORM : REVIEW_FORM) {
     const rows = String(body || '').split('\n'), headings = rows.map(row => row.startsWith('### ') ? strip(row.slice(4)) : null);
-    const lines = [];
+    const last = new Map(headings.map((heading, i) => [heading, i])), lines = [];
     let at = -1;
     rows.forEach((row, i) => {
       const next = form.indexOf(headings[i], at + 1);
-      if (next > at && !form.slice(at + 1, next).some(name => headings.includes(name, i))) at = next;
+      if (next > at && !form.slice(at + 1, next).some(name => last.get(name) >= i)) at = next;
       else if (at >= 0 && form[at] === label) lines.push(row);
     });
     const value = strip(lines.join('\n'));
