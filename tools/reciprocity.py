@@ -23,7 +23,7 @@ import urllib.request
 FREE_SUBMISSIONS = 1
 REPORT_TYPES = frozenset({"Human report", "Agent report"})
 REPO_URL_RE = re.compile(r"(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})(?:[/?#]\S*)?",
-                         re.IGNORECASE)
+                         re.IGNORECASE | re.ASCII)
 LOGIN_RE = re.compile(r"^[A-Za-z0-9-]{1,39}$")
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
 # The labels of each issue form, in form order; tests compare them with .github/ISSUE_TEMPLATE.
@@ -109,7 +109,7 @@ def submission_number(value, repo=None):
     """Read 12, #12 or a link to issue 12 of this repository; anything else gives None."""
     patterns = [r"#?([1-9][0-9]{0,14})"]
     if repo:
-        patterns.append(rf"(?:https?://)?(?:www\.)?github\.com/{re.escape(repo)}/issues/([1-9][0-9]{{0,14}})(?:[/?#]\S*)?")
+        patterns.append(rf"(?a:(?:https?://)?(?:www\.)?github\.com/{re.escape(repo)}/issues/([1-9][0-9]{{0,14}}))(?:[/?#]\S*)?")
     for pattern in patterns:
         match = re.fullmatch(pattern, value, re.IGNORECASE)
         if match:

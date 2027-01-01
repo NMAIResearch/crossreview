@@ -159,15 +159,14 @@ test('the line names the repository that the pre-check reads, and a harmless odd
   const {boxes,bodies}=require('./address_cases.json'),mine='https://github.com/you/project',trap='https://github.com/other/thing',box=(address,c='',d=c)=>`### Repository URL${c}\n\n${address}\n\n### What it claims to do${d}\n\nIt works.\n\n`;
   const swaps=everywhere.flatMap(c=>[box(trap,c)+box(mine),box(mine)+box(trap,c),box(trap,c,'')+box(mine),box(trap,'',c)+box(mine),`### Repository URL\n\n${trap}\n\n### Repository URL${c}\n\n${mine}`,
     box(c+trap+c),box(`${mine}/${c}${trap}`),box(`${mine}${c}${trap}`),box(`see${c}${mine} ${trap}`),box(`${mine} ${trap}${c}`),box(`see${c}${mine}`),box(`${mine}/a${c}b`)]);
-  const texts=[...boxes.map(at),...bodies,...swaps],read=python('[r.parse_repo_url(t) for t in texts]',texts),shown=texts.map(board.repoAddress);
-  // Python's pattern takes these four letters for i, s and k. No address on GitHub holds them, and the board gives no line for them.
-  const same=(t,i)=>shown[i]===read[i]||(shown[i]===null&&/[\u0130\u0131\u017f\u212a]/.test(t));
-  assert.deepEqual(texts.flatMap((t,i)=>same(t,i)?[]:[{text:t,shown:shown[i],read:read[i]}]),[]);assert(shown.filter(Boolean).length>50);
+  const letters=[...'\u0130\u0131\u017f\u212a'].flatMap(c=>[`http${c}://github.com/you/project`,`https://g${c}thub.com/you/project`,`https://github.com/you${c}/project`,mine+c,`${mine}/tree/${c}`,`${mine} ${mine}${c}`].map(t=>box(t)));
+  const texts=[...boxes.map(at),...bodies,...swaps,...letters],read=python('[r.parse_repo_url(t) for t in texts]',texts),shown=texts.map(board.repoAddress);
+  assert.deepEqual(texts.flatMap((t,i)=>shown[i]===read[i]?[]:[{text:t,shown:shown[i],read:read[i]}]),[]);assert(shown.filter(Boolean).length>50);
   for(const c of everywhere)for(const body of [c+'\n'+at(mine),at(mine)+c,`### Project domain (optional)\n\na${c}b\n\n`+at(mine)])assert.equal(board.repoAddress(body),mine,JSON.stringify(c));
 });
 test('a review names the same submission on the board and in the ledger',()=>{
   const box=(text,c='')=>`### Submission issue number${c}\n\n${text}\n\n### Tools used\n\nNone.\n\n`,link='https://github.com/owner/project/issues/12';
-  const texts=['12','#12','012','##12','1 2','999999999999999','1000000000000000','\uff11',link,link+'2',link+'/',link+'#issue-5',link+'?a=\u00e9',link+'x',link.replace('12','012'),link.toUpperCase(),'x '+link].map(t=>box(t))
+  const texts=['12','#12','012','##12','1 2','999999999999999','1000000000000000','\uff11',link,link+'2',link+'/',link+'#issue-5',link+'?a=\u00e9',link+'x',link.replace('12','012'),link.toUpperCase(),'x '+link,link.replace('https','http\u017f'),link.replace('issues','i\u017fsues'),link.replace('github','g\u0131thub'),link+'?\u017f'].map(t=>box(t))
     .concat(everywhere.flatMap(c=>[c+'12','12'+c,`1${c}2`,'#12'+c,link+c,`${link}?a${c}b`,`${link}${c}13`].map(t=>box(t)).concat(box('12',c),box('12',c)+box('99'),box('99')+box('12',c),`### Tools used${c}\n\n12\n\n`+box('99'))));
   // A box that stands twice is still to come as long as its second heading is.
   const [number,domain,first]=FORM;texts.push(`### ${domain}\n\nx\n\n### ${number}\n\n12\n\n### ${first}\n\nx\n\n### ${domain}\n\nx\n\n### ${first}\n\nx`);

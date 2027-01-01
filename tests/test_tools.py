@@ -289,6 +289,15 @@ class UrlTests(unittest.TestCase):
         self.assertIsNone(reciprocity.parse_repo_url(""))
         self.assertIsNone(reciprocity.parse_repo_url(None))
 
+    def test_letters_that_only_look_like_i_s_and_k_are_not_read_as_them(self):
+        for letter in "\u0130\u0131\u017f\u212a":
+            for address in (f"http{letter}://github.com/me/work", f"https://github.com/me{letter}/work", f"https://github.com/me/work{letter}"):
+                with self.subTest(address=ascii(address)):
+                    self.assertIsNone(reciprocity.parse_repo_url(form(address)))
+            self.assertIsNone(reciprocity.submission_number(f"http{letter}://github.com/owner/project/issues/12", "owner/project"))
+            self.assertIsNone(reciprocity.submission_number(f"https://github.com/owner/project/i{letter}sues/12", "owner/project"))
+        self.assertEqual(reciprocity.parse_repo_url(form("https://github.com/me/work/tree/caf\u00e9")), "https://github.com/me/work")
+
 
 class WordsTests(unittest.TestCase):
     def test_readme_lists_what_the_check_reads(self):
