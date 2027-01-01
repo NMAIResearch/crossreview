@@ -43,11 +43,11 @@
     }
     return found.size === 1 ? [...found][0] : null;
   }
-  // The line a visitor hands to an agent holds the number and the address, and no text of the author's but the names in that address.
+  // The line a visitor hands to an agent holds the number, the two main rules and the address, and no text of the author's but the names in that address.
   function agentLine(item) {
     if (!Number.isSafeInteger(item?.number) || item.number < 1) return null;
     const address = repoAddress(item.body);
-    return address && `Read ${GUIDE} and help me review Crossreview submission #${item.number}: ${address}`;
+    return address && `Read ${GUIDE} and help me review Crossreview submission #${item.number}. Do not run its code, and post nothing before I say yes. The project: ${address}`;
   }
   const labelsOf = issue => (issue.labels || []).map(l => typeof l === 'string' ? l : l.name);
   // A review counts once these boxes are filled, as in review_target of tools/reciprocity.py.
