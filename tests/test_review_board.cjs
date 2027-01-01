@@ -174,12 +174,14 @@ test('a review names the same submission on the board and in the ledger',()=>{
   assert.deepEqual(texts.flatMap((t,i)=>shown[i]===read[i]?[]:[{text:t,shown:shown[i],read:read[i]}]),[]);assert(shown.includes(12)&&shown.includes(99)&&shown.includes(null));
 });
 test('the copy button copies the line as shown and says when it could not',async()=>{
-  const {open}=await show({submission:[sub(7,{body:at('https://github.com/you/project')}),sub(8,{body:at('https://github.com/you/second')})]}),[button]=open.all('button'),label=b=>b.attributes['aria-label'],before=Object.getOwnPropertyDescriptor(globalThis,'navigator');let copied;
+  const {open}=await show({submission:[sub(7,{body:at('https://github.com/you/project')}),sub(8,{body:at('https://github.com/you/second')})]}),[button,second]=open.all('button'),label=b=>b.attributes['aria-label'],before=Object.getOwnPropertyDescriptor(globalThis,'navigator');let copied;
   assert.deepEqual(open.all('button').map(label),['Copy for your agent (submission #7)','Copy for your agent (submission #8)']);
   const clipboard=writeText=>Object.defineProperty(globalThis,'navigator',{value:{clipboard:{writeText}},configurable:true});
   try{
     clipboard(async t=>{copied=t});await button.onclick();assert.equal(copied,open.all('code')[0].textContent);assert.equal(button.textContent,'Copied');assert.equal(label(button),'Copied (submission #7)');
     clipboard(async()=>{throw new Error('refused')});await button.onclick();assert.match(button.textContent,/^Not copied/);assert.equal(label(button),'Not copied: select the line instead (submission #7)');
+    clipboard(async()=>{});await second.onclick();assert.deepEqual([button,second].map(label),['Copy for your agent (submission #7)','Copied (submission #8)']);assert.equal(button.textContent,'Copy for your agent');
+    await second.onclick();assert.equal(second.textContent,'Copied');
   }finally{if(before)Object.defineProperty(globalThis,'navigator',before);else delete globalThis.navigator}
 });
 test('the steps, the guide and the sentence above the board set an agent the same limits',()=>{

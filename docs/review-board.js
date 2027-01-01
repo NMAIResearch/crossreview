@@ -109,13 +109,17 @@
   function paragraph(...parts) {
     const p=document.createElement('p');p.append(...parts);return p;
   }
+  let settle;
   function forAgent(line, number) {
     const code=document.createElement('code'), button=document.createElement('button');
     const say=text=>{button.textContent=text;button.setAttribute('aria-label',`${text} (submission #${number})`)};
     code.textContent=line;button.type='button';say('Copy for your agent');
     button.onclick=async()=>{
-      try {await navigator.clipboard.writeText(line);say('Copied');}
-      catch {say('Not copied: select the line instead');}
+      let answer='Copied';
+      try {await navigator.clipboard.writeText(line);}
+      catch {answer='Not copied: select the line instead';}
+      // Only the button pressed last says so: the clipboard holds one line.
+      settle?.();settle=()=>say('Copy for your agent');say(answer);
     };
     const p=paragraph(code,button);p.className='agent-line';return p;
   }
