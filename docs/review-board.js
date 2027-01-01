@@ -45,7 +45,7 @@
   }
   // The line a visitor hands to an agent holds the number and the address, and no text of the author's but the names in that address.
   function agentLine(item) {
-    if (!Number.isSafeInteger(item.number) || item.number < 1) return null;
+    if (!Number.isSafeInteger(item?.number) || item.number < 1) return null;
     const address = repoAddress(item.body);
     return address && `Read ${GUIDE} and help me review Crossreview submission #${item.number}: ${address}`;
   }
@@ -111,7 +111,7 @@
   }
   function forAgent(line, number) {
     const code=document.createElement('code'), button=document.createElement('button');
-    const say=text=>{button.textContent=text;button.ariaLabel=`${text}: submission #${number}`};
+    const say=text=>{button.textContent=text;button.setAttribute('aria-label',`${text} (submission #${number})`)};
     code.textContent=line;button.type='button';say('Copy for your agent');
     button.onclick=async()=>{
       try {await navigator.clipboard.writeText(line);say('Copied');}
