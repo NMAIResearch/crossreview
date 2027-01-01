@@ -10,9 +10,18 @@
   const REVIEW_FORM = ['Submission issue number', 'Your domain experience (optional)', "First pass, before reading the author's explanation",
     'Blocking problems', 'Other problems', "After reading the author's explanation", 'What you did not check', 'Tools used',
     'Supporting report type', 'Supporting report'];
+  // White space as Python counts it. JavaScript's own trim and \s differ from that in six characters, and then this page
+  // and tools/reciprocity.py could read two different boxes, addresses or numbers out of the same issue.
+  const BLANK = /[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/;
+  function strip(text, edge = BLANK) {
+    let from = 0, to = text.length;
+    while (from < to && edge.test(text[from])) from++;
+    while (to > from && edge.test(text[to - 1])) to--;
+    return text.slice(from, to);
+  }
   // As issue_field in tools/reciprocity.py: only the form's own headings, in form order, end a box.
   function field(body, label, form = SUBMISSION_FORM.includes(label) ? SUBMISSION_FORM : REVIEW_FORM) {
-    const rows = String(body || '').split('\n'), headings = rows.map(row => row.startsWith('### ') ? row.slice(4).trim() : null);
+    const rows = String(body || '').split('\n'), headings = rows.map(row => row.startsWith('### ') ? strip(row.slice(4)) : null);
     const lines = [];
     let at = -1;
     rows.forEach((row, i) => {
@@ -20,16 +29,14 @@
       if (next > at && !form.slice(at + 1, next).some(name => headings.includes(name, i))) at = next;
       else if (at >= 0 && form[at] === label) lines.push(row);
     });
-    const value = lines.join('\n').trim();
+    const value = strip(lines.join('\n'));
     return value === '_No response_' ? '' : value;
   }
-  // As parse_repo_url in tools/reciprocity.py: one GitHub address, or none. Only one of the two languages counts these six
-  // characters as white space, so with them the pre-check could read another box or address than this page: then none.
+  // As parse_repo_url in tools/reciprocity.py: one GitHub address, or none.
   function repoAddress(body) {
-    if (/[\x1c-\x1f\x85\ufeff]/.test(body)) return null;
     const found = new Set();
-    for (const word of field(body, 'Repository URL').split(/\s+/).filter(w => /github\.com/i.test(w))) {
-      const match = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})(?:[/?#]\S*)?$/i.exec(word.replace(/^[<>]+|[<>]+$/g, ''));
+    for (const word of field(body, 'Repository URL').split(BLANK).filter(w => /github\.com/i.test(w))) {
+      const match = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})(?:[/?#].*)?$/i.exec(strip(word, /[<>]/));
       const name = match ? match[2].replace(/\.git$/, '') : '';
       if (['', '.', '..'].includes(name)) return null;
       found.add(`https://github.com/${match[1]}/${name}`);
@@ -49,9 +56,10 @@
   // Reads 12, #12 or a link to issue 12 of this repository, as tools/reciprocity.py does.
   function submissionNumber(issue, repo) {
     let raw = field(issue.body, 'Submission issue number', labelsOf(issue).includes('review-in-progress') ? NOTICE_FORM : REVIEW_FORM);
-    const link = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+\/[^/\s]+)\/issues\/(\d+)(?:[/?#]\S*)?$/i.exec(raw);
+    if (BLANK.test(raw)) return null;
+    const link = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]+\/[A-Za-z0-9._-]+)\/issues\/(\d+)(?:[/?#].*)?$/i.exec(raw);
     if (link && repo && link[1].toLowerCase() === repo.toLowerCase()) raw = link[2];
-    return /^#?[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw.replace('#',''))) ? Number(raw.replace('#','')) : null;
+    return /^#?[1-9]\d{0,14}$/.test(raw) ? Number(raw.replace('#','')) : null;
   }
   function eligible(issue) {
     const labels=new Set(labelsOf(issue));

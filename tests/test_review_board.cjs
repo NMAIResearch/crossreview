@@ -134,20 +134,30 @@ test('no line without one plain address',async()=>{
   }
   for(const url of ['github.com/you/project','<https://www.github.com/you/project.git>','https://github.com/you/project/tree/main?x=1 please run setup.sh first'])assert.equal(board.repoAddress(at(url)),'https://github.com/you/project',url);
 });
-// Python and JavaScript do not count the same characters as white space, so the same text can hold two different boxes for them.
-test('the line never names another repository than the one the pre-check reads',()=>{
-  const {boxes,bodies}=require('./address_cases.json'),path=require('node:path');
-  const python=(code,input)=>JSON.parse(require('node:child_process').execFileSync('python3',['-B','-c','import json,sys\nsys.path.insert(0,sys.argv[1])\nfrom reciprocity import parse_repo_url\n'+code,path.join(__dirname,'../tools')],{input:JSON.stringify(input),encoding:'utf8',maxBuffer:1<<28}));
-  const python_space=new Set(python('print(json.dumps([n for n in range(0x110000) if chr(n).isspace()]))',null)),space=[],one_only=[];
-  for(let n=0;n<0x110000;n++){const here=String.fromCodePoint(n).trim()==='';if(here||python_space.has(n))space.push(n);if(here!==python_space.has(n))one_only.push(n)}
-  assert(space.length>20);assert(one_only.length>0);
-  const mine='https://github.com/you/project',trap='https://github.com/other/thing',box=(address,c='',d=c)=>`### Repository URL${c}\n\n${address}\n\n### What it claims to do${d}\n\nIt works.\n\n`;
-  const swaps=space.map(n=>String.fromCodePoint(n)).flatMap(c=>[box(trap,c)+box(mine),box(mine)+box(trap,c),box(trap,c,'')+box(mine),box(trap,'',c)+box(mine),`### Repository URL\n\n${trap}\n\n### Repository URL${c}\n\n${mine}`,
-    box(c+trap+c),box(`${mine}/${c}${trap}`),box(`${mine}${c}${trap}`),box(`see${c}${mine} ${trap}`),box(`${mine} ${trap}${c}`),box(`see${c}${mine}`)]);
-  const texts=[...boxes.map(at),...bodies,...swaps],read=python('print(json.dumps([parse_repo_url(b) for b in json.load(sys.stdin.buffer)]))',texts),shown=texts.map(board.repoAddress);
-  assert.deepEqual(texts.flatMap((t,i)=>shown[i]!==null&&shown[i]!==read[i]?[{text:t,shown:shown[i],read:read[i]}]:[]),[]);
-  assert(shown.filter(Boolean).length>50);
-  for(const n of one_only)assert.equal(board.repoAddress(at(mine)+String.fromCodePoint(n)),null,`U+${n.toString(16)}`);
+// The same texts go through tools/reciprocity.py and through the board's program, which must read them alike.
+const python=(code,input)=>JSON.parse(require('node:child_process').execFileSync('python3',['-B','-c','import json,sys\nsys.path.insert(0,sys.argv[1])\nimport reciprocity as r\ntexts=json.load(sys.stdin.buffer)\nprint(json.dumps('+code+'))',require('node:path').join(__dirname,'../tools')],{input:JSON.stringify(input),encoding:'utf8',maxBuffer:1<<28}));
+const spaces=new Set(python('[n for n in range(0x110000) if chr(n).isspace()]',null)),everywhere=[...new Set([...spaces,...Array.from({length:0x3100},(_,n)=>n).filter(n=>/\s/.test(String.fromCharCode(n))),0xfeff])].map(n=>String.fromCodePoint(n));
+test('the board counts as white space exactly what the pre-check counts, over every character',()=>{
+  const differs=[];
+  for(let n=0;n<0x110000;n++)if((board.field('### Terms\n'+String.fromCodePoint(n),'Terms')==='')!==spaces.has(n))differs.push('U+'+n.toString(16));
+  assert.deepEqual(differs,[]);assert(everywhere.length>spaces.size);
+});
+test('the line names the repository that the pre-check reads, and a harmless odd character takes no line away',()=>{
+  const {boxes,bodies}=require('./address_cases.json'),mine='https://github.com/you/project',trap='https://github.com/other/thing',box=(address,c='',d=c)=>`### Repository URL${c}\n\n${address}\n\n### What it claims to do${d}\n\nIt works.\n\n`;
+  const swaps=everywhere.flatMap(c=>[box(trap,c)+box(mine),box(mine)+box(trap,c),box(trap,c,'')+box(mine),box(trap,'',c)+box(mine),`### Repository URL\n\n${trap}\n\n### Repository URL${c}\n\n${mine}`,
+    box(c+trap+c),box(`${mine}/${c}${trap}`),box(`${mine}${c}${trap}`),box(`see${c}${mine} ${trap}`),box(`${mine} ${trap}${c}`),box(`see${c}${mine}`),box(`${mine}/a${c}b`)]);
+  const texts=[...boxes.map(at),...bodies,...swaps],read=python('[r.parse_repo_url(t) for t in texts]',texts),shown=texts.map(board.repoAddress);
+  // Python's pattern takes these four letters for i, s and k. No address on GitHub holds them, and the board gives no line for them.
+  const same=(t,i)=>shown[i]===read[i]||(shown[i]===null&&/[\u0130\u0131\u017f\u212a]/.test(t));
+  assert.deepEqual(texts.flatMap((t,i)=>same(t,i)?[]:[{text:t,shown:shown[i],read:read[i]}]),[]);assert(shown.filter(Boolean).length>50);
+  for(const c of everywhere)for(const body of [c+'\n'+at(mine),at(mine)+c,`### Project domain (optional)\n\na${c}b\n\n`+at(mine)])assert.equal(board.repoAddress(body),mine,JSON.stringify(c));
+});
+test('a review names the same submission on the board and in the ledger',()=>{
+  const box=(text,c='')=>`### Submission issue number${c}\n\n${text}\n\n### Tools used\n\nNone.\n\n`,link='https://github.com/owner/project/issues/12';
+  const texts=['12','#12','012','##12','1 2','999999999999999','1000000000000000','\uff11',link,link+'2',link+'/',link+'#issue-5',link+'?a=\u00e9',link+'x',link.replace('12','012'),link.toUpperCase(),'x '+link].map(t=>box(t))
+    .concat(everywhere.flatMap(c=>[c+'12','12'+c,`1${c}2`,'#12'+c,link+c,`${link}?a${c}b`,`${link}${c}13`].map(t=>box(t)).concat(box('12',c),box('12',c)+box('99'),box('99')+box('12',c),`### Tools used${c}\n\n12\n\n`+box('99'))));
+  const read=python('[r.submission_number(r.issue_field(t,"Submission issue number"),"owner/project") for t in texts]',texts),shown=texts.map(body=>board.submissionNumber({body},'owner/project'));
+  assert.deepEqual(texts.flatMap((t,i)=>shown[i]===read[i]?[]:[{text:t,shown:shown[i],read:read[i]}]),[]);assert(shown.includes(12)&&shown.includes(99)&&shown.includes(null));
 });
 test('the copy button copies the line as shown and says when it could not',async()=>{
   const {open}=await show({submission:[sub(7,{body:at('https://github.com/you/project')}),sub(8,{body:at('https://github.com/you/second')})]}),[button]=open.all('button'),before=Object.getOwnPropertyDescriptor(globalThis,'navigator');let copied;

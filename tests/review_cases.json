@@ -18,6 +18,12 @@
     {"name": "no report type", "change": {"Supporting report type": "_No response_"}, "counts": false},
     {"name": "an unknown report type", "change": {"Supporting report type": "Other report"}, "counts": false},
     {"name": "an empty report", "change": {"Supporting report": " \n "}, "counts": false},
-    {"name": "no submission number", "change": {"Submission issue number": "the first one"}, "counts": false}
+    {"name": "no submission number", "change": {"Submission issue number": "the first one"}, "counts": false},
+    {"name": "U+FEFF behind the submission number", "change": {"Submission issue number": "1\ufeff"}, "counts": false},
+    {"name": "U+0085 behind the submission number", "change": {"Submission issue number": "1\u0085"}, "counts": true},
+    {"name": "U+001C before the submission number", "change": {"Submission issue number": "\u001c1"}, "counts": true},
+    {"name": "U+FEFF behind the report type", "change": {"Supporting report type": "Agent report\ufeff"}, "counts": false},
+    {"name": "U+001F behind the report type", "change": {"Supporting report type": "Agent report\u001f"}, "counts": true},
+    {"name": "nothing but U+0085 in the first pass", "change": {"First pass, before reading the author's explanation": "\u0085"}, "counts": false}
   ]
 }

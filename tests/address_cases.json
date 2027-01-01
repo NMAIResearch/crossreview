@@ -1,5 +1,5 @@
 {
-  "about": "Texts for the box Repository URL, and whole submissions. tests/test_review_board.cjs reads them with tools/reciprocity.py and with docs/review-board.js: the board may name the repository that the pre-check reads, or none, but never another one.",
+  "about": "Texts for the box Repository URL, and whole submissions. tests/test_review_board.cjs reads them with tools/reciprocity.py and with docs/review-board.js: both must read the same repository, or none.",
   "boxes": [
     "https://github.com/you/project",
     "https://github.com/you/project/tree/main/sub",
@@ -44,7 +44,10 @@
     "(https://github.com/you/project)",
     "https://g\u0131thub.com/you/project",
     "https://github.com/you/project/caf\u00e9",
-    "GITHUB.COM/You/Project"
+    "GITHUB.COM/You/Project",
+    "https://github.com/you/project GITHUB.COM/other/repo",
+    "https://github.com/you/project GITHUB.COM/bad",
+    "GitHub.com/you/project/tree/main https://github.com/you/project"
   ],
   "bodies": [
     "### Project domain (optional)\r\n\r\n_No response_\r\n\r\n### Repository URL\r\n\r\nhttps://github.com/you/project\r\n\r\n### What it claims to do\r\n\r\n1. Claim one.\r\n\r\n### Preferred supporting report (optional)\r\n\r\nEither report\r\n",
