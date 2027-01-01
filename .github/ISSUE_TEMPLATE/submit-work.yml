@@ -10,7 +10,7 @@ body:
 
         Documents are welcome; code is not required. You need a GitHub account and a public repository (a public project folder) with a README file at the top level. The pre-check does not read PDF, Word, spreadsheet or image contents or look for personal information.
 
-        Review credit is worked out again from the issues as they stand, so a submission can wait again later, for example when a review is deleted or changed. The [README](https://github.com/NMAIResearch/crossreview#review-credit) has the whole rule.
+        Review credit is worked out again from the issues as they stand, so a submission can wait again later, for example when a review is deleted or changed. The [details page](https://github.com/NMAIResearch/crossreview/blob/main/DETAILS.md#supporting-reports-and-review-credit) has the whole rule.
   - type: input
     id: domain
     attributes:

@@ -309,7 +309,7 @@ class UrlTests(unittest.TestCase):
 
 class WordsTests(unittest.TestCase):
     def test_readme_lists_what_the_check_reads(self):
-        text = (ROOT / "README.md").read_text(encoding="utf-8").split("## What the checks cover")[1].split("\n## ")[0]
+        text = (ROOT / "DETAILS.md").read_text(encoding="utf-8").split("## What the checks cover")[1].split("\n## ")[0]
         known = precheck.TEXT_SUFFIXES | precheck.KEYS_ONLY_SUFFIXES | precheck.SKIP_DIRS | precheck.BUILT_DIRS
         for name in sorted((known | set(precheck.ENV_TEMPLATE_SUFFIXES)) - {"", ".git"}):
             with self.subTest(name=name):

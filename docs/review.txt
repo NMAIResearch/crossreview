@@ -30,7 +30,7 @@ THIS HOLDS ALL THE TIME
 1. READ THE RUBRIC
 ------------------
   https://raw.githubusercontent.com/NMAIResearch/crossreview/main/RUBRIC.md
-  It links to review steps in the README: this text takes their place.
+  It links to review steps on the details page: this text takes their place.
 
 
 2. CHECK THE SUBMISSION, TAKE ITS CLAIMS, ASK ONCE

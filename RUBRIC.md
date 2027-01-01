@@ -22,7 +22,7 @@ Agree on a bounded question and name the version reviewed. State what evidence w
 - **Guide, lesson plan or policy draft:** check the stated audience, sources, practical steps and limits. Identify missing expertise rather than treating peer feedback as professional approval.
 - **Design or another artefact:** assess its stated purpose and audience. Distinguish observed problems from personal preferences.
 
-Use the [review steps](README.md#review-steps) for evidence, reproducibility, existing alternatives and limits. If the work needs expertise you do not have, say so. A scoped peer review is not professional certification.
+Use the [review steps](DETAILS.md#review-steps) for evidence, reproducibility, existing alternatives and limits. If the work needs expertise you do not have, say so. A scoped peer review is not professional certification.
 
 ## Before you read the author's explanation
 
