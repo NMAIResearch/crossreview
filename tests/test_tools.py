@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -297,6 +298,13 @@ class UrlTests(unittest.TestCase):
             self.assertIsNone(reciprocity.submission_number(f"http{letter}://github.com/owner/project/issues/12", "owner/project"))
             self.assertIsNone(reciprocity.submission_number(f"https://github.com/owner/project/i{letter}sues/12", "owner/project"))
         self.assertEqual(reciprocity.parse_repo_url(form("https://github.com/me/work/tree/caf\u00e9")), "https://github.com/me/work")
+
+    def test_a_long_text_takes_no_longer_than_its_length_asks_for(self):
+        # Going over all headings again for each of them takes many seconds here; going over them once takes a few hundredths of one.
+        for again, label, wanted in (("Terms", "Problems you already know about", "x"), ("Supporting report", "Supporting report type", "Human report")):
+            start = time.process_time()
+            self.assertEqual(reciprocity.issue_field(f"### {again}\n" * 30000 + f"### {label}\n\n{wanted}", label), wanted)
+            self.assertLess(time.process_time() - start, 2, label)
 
 
 class WordsTests(unittest.TestCase):

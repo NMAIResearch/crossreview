@@ -90,9 +90,10 @@ def issue_field(body, label):
     form = SUBMISSION_FORM if label in SUBMISSION_FORM else REVIEW_FORM
     rows = str(body or "").split("\n")
     headings = [row[4:].strip() if row.startswith("### ") else None for row in rows]
+    last = {heading: index for index, heading in enumerate(headings)}
     position, lines = -1, []
     for index, (row, heading) in enumerate(zip(rows, headings)):
-        if heading in form[position + 1:] and not set(form[position + 1:form.index(heading)]) & set(headings[index:]):
+        if heading in form[position + 1:] and all(last.get(name, -1) < index for name in form[position + 1:form.index(heading)]):
             position = form.index(heading)
         elif position >= 0 and form[position] == label:
             lines.append(row)
