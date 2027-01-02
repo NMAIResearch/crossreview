@@ -62,7 +62,8 @@ THIS HOLDS ALL THE TIME
 
   Now tell the person who submitted the project. Ask once, only what they have not told you
   yet, and wait:
-  - Did they submit it themselves? Then stop: a review of one's own submission does not count.
+  - Did they submit it themselves, or is OWNER their own account? Then stop: a review of
+    one's own submission or repository does not count.
   - Did they help to make it? Then the box "Your domain experience" says so.
   - May you save files, run a script of your own or search other sites, if the review turns
     out to need it? A no is fine.

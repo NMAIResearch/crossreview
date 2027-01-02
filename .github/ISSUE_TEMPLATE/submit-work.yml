@@ -1,5 +1,5 @@
 name: Submit AI work for review
-description: Ask for a review of something you made with AI. After your first, each submission needs one review you have given, as long as there is an open one by someone else that you have not reviewed.
+description: Ask for a review of something you made with AI. After your first, each submission needs one review you have given, as long as there is an open one by someone else that has passed the pre-check and that you have not reviewed.
 title: "[submission] "
 labels: ["submission"]
 body:

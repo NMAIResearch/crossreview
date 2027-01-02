@@ -9,20 +9,20 @@ function scripts(name){
   }
   return result;
 }
-const [pending,report]=scripts('precheck.yml'),[creditPending,refresh,tell]=scripts('credit.yml');
+const [pending,report]=scripts('precheck.yml'),[creditPending,refresh,hold,tell]=scripts('credit.yml');
 const source=name=>fs.readFileSync(path.join(__dirname,'../.github/workflows',name),'utf8');
 // GitHub's expression language reads like JavaScript apart from the label list and the function names.
 function expression(name,key,github){
   const text=source(name).match(new RegExp('^ +'+key+': (.+)$','m'))[1];
   const contains=(list,item)=>list.includes(item),format=(t,...v)=>t.replace(/\{(\d)\}/g,(_,i)=>v[i]);
-  const evaluate=code=>new vm.Script(code.replaceAll('labels.*.name','labels.map(l=>l.name)')).runInNewContext({github,contains,format});
+  const evaluate=code=>new vm.Script(code.replaceAll('labels.*.name','labels.map(l=>l.name)')).runInNewContext({github,contains,format,fromJSON:JSON.parse});
   return text.includes('${{')?text.replace(/\$\{\{(.+?)\}\}/g,(_,code)=>evaluate(code)):evaluate(text);
 }
 const event=(action,labels,label,run_id=777)=>({event_name:'issues',run_id,event:{action,label:label&&{name:label},issue:{number:12,labels:labels.map(name=>({name}))}}});
-async function run(script,{body='same',env={},files={},labels=['precheck-pending'],items=[],number=12,eventName='issues',refuse=[]}={}){
+async function run(script,{body='same',env={},files={},labels=['precheck-pending'],items=[],number=12,eventName='issues',refuse=[],refuseLabel=[]}={}){
   const calls=[];
-  const methods={get:async()=>({data:{body,labels:labels.map(name=>({name}))}}),listForRepo:()=>{},addLabels:async p=>calls.push(['add',p]),removeLabel:async p=>calls.push(['remove',p]),createComment:async p=>{if(refuse.includes(p.issue_number))throw Error('gone');calls.push(['comment',p])},listComments:()=>{}};
-  const ctx={github:{rest:{issues:methods},paginate:async(list,p)=>{if(list===methods.listComments)calls.push(['read',p]);return items}},context:{eventName,repo:{owner:'fixture',repo:'fixture'},issue:{number}},core:{notice:m=>calls.push(['notice',m]),warning:m=>calls.push(['warning',m])},require:n=>{assert.equal(n,'fs');return {existsSync:n=>n in files,readFileSync:n=>{if(!(n in files))throw Error('Missing fixture file');return files[n]}}},process:{env:{BODY:'same',...env}}};
+  const methods={get:async()=>({data:{body,labels:labels.map(name=>({name}))}}),listForRepo:()=>{},addLabels:async p=>{if(refuseLabel.includes(p.issue_number))throw Error('no label');calls.push(['add',p])},removeLabel:async p=>calls.push(['remove',p]),createComment:async p=>{if(refuse.includes(p.issue_number))throw Error('gone');calls.push(['comment',p])},listComments:()=>{}};
+  const ctx={github:{rest:{issues:methods},paginate:async(list,p)=>{if(list===methods.listComments)calls.push(['read',p]);return items}},context:{eventName,repo:{owner:'fixture',repo:'fixture'},issue:{number}},core:{notice:m=>calls.push(['notice',m]),warning:m=>calls.push(['warning',m]),setFailed:m=>calls.push(['failed',m])},require:n=>{assert.equal(n,'fs');return {existsSync:n=>n in files,readFileSync:n=>{if(!(n in files))throw Error('Missing fixture file');return files[n]}}},process:{env:{BODY:'same',...env}}};
   await new vm.Script('(async()=>{'+script+'})()').runInNewContext(ctx);
   return calls;
 }
@@ -72,13 +72,64 @@ test('a skipped pre-check run has a group of its own',()=>{
 test('a skipped credit run has a group of its own',()=>{
   for(const [real,...a] of [[true,'opened',['submission']],[true,'closed',['review']],[true,'labeled',['review'],'review'],[true,'unlabeled',[],'submission'],
     [true,'labeled',['review','review-in-progress'],'review-in-progress'],[true,'unlabeled',['review'],'review-in-progress'],[false,'labeled',['review-in-progress'],'review-in-progress'],
-    [false,'labeled',['submission'],'question'],[false,'opened',['review-in-progress']],[false,'edited',[]]]){
+    [true,'labeled',['review','review-cleared'],'review-cleared'],[true,'labeled',['review','review-disqualified'],'review-disqualified'],[true,'unlabeled',['review'],'review-disqualified'],
+    [true,'labeled',['review','needs-maintainer-check'],'needs-maintainer-check'],[true,'unlabeled',['review'],'needs-maintainer-check'],[false,'labeled',['question','review-cleared'],'review-cleared'],
+    [true,'labeled',['submission','precheck-passed'],'precheck-passed'],[true,'unlabeled',['submission'],'precheck-passed'],[false,'labeled',['review','precheck-passed'],'precheck-passed'],
+    [false,'labeled',['submission','credit-pending'],'credit-pending'],[false,'labeled',['submission'],'question'],[false,'opened',['review-in-progress']],[false,'edited',[]]]){
     assert.equal(expression('credit.yml','if',event(...a)),real,a.join(' '));
     assert.equal(expression('credit.yml','group',event(...a)),real?'crossreview-credit':'crossreview-credit-skipped-777',a.join(' '));
   }
   assert.equal(expression('credit.yml','group',{event_name:'workflow_dispatch',run_id:1,event:{}}),'crossreview-credit');
 });
-const missing=(...rows)=>({'uncounted.json':JSON.stringify(rows.map(([number,comments])=>({number,comments,reason:'The box "What you did not check" is empty.'})))});
+test('the credit is worked out again when a pre-check ends, because its label starts no run',()=>{
+  const ended=conclusion=>({event_name:'workflow_run',run_id:777,event:{action:'completed',workflow_run:{conclusion},issue:{labels:[]}}});
+  for(const [conclusion,real] of [['success',true],['failure',true],['timed_out',true],['skipped',false],['cancelled',false]]){
+    assert.equal(expression('credit.yml','if',ended(conclusion)),real,conclusion);
+    assert.equal(expression('credit.yml','group',ended(conclusion)),real?'crossreview-credit':'crossreview-credit-skipped-777',conclusion);
+  }
+  const name=source('precheck.yml').match(/^name: (.+)$/m)[1];
+  assert(source('credit.yml').includes(`  workflow_run:\n    workflows: [${name}]\n    types: [completed]\n`));
+});
+test('the program writes the file that the workflow reads, and the group repeats the condition of the job',()=>{
+  const text=source('credit.yml');
+  assert.deepEqual([...new Set(text.match(/\b\w+\.json\b/g))].sort(),['credit.json','reviews.json']);assert(text.includes('--ledger reviews.json > credit.json'));
+  const job=text.match(/^    if: (.+)$/m)[1];assert(text.includes(`group: \${{ (${job}) && 'crossreview-credit' ||`));
+});
+const holds=(hold,decided=[])=>({'reviews.json':JSON.stringify({tell:[],hold:hold.map(number=>({number,text:'Review '+number+' waits.'})),decided,unread:[]})});
+test('a review on hold gets its label first and then one comment',async()=>{
+  const calls=await run(hold,{files:holds([5])});
+  assert.deepEqual(calls.map(([a,p])=>[a,p.issue_number,p.body??p.labels[0]]),[['add',5,'needs-maintainer-check'],['comment',5,'Review 5 waits.']]);
+  assert.equal((await run(hold,{files:holds([])})).length,0);
+});
+test('a decision takes only the waiting label off',async()=>{
+  assert.deepEqual((await run(hold,{files:holds([],[5])})).map(([a,p])=>[a,p.issue_number,p.name]),[['remove',5,'needs-maintainer-check']]);
+});
+test('a label that cannot be set brings no comment, and the other reviews go on',async()=>{
+  const calls=await run(hold,{files:holds([5,6]),refuseLabel:[5]});
+  assert.deepEqual(calls.map(([a,p])=>a==='warning'?p:[a,p.issue_number]),['Review #5: no label',['add',6],['comment',6]]);
+});
+test('a submission without an account does not stop the run',async()=>{
+  const files={'credit.json':JSON.stringify({'':{eligible_submissions:[12]}})};
+  for(const user of [null,{}])assert((await run(refresh,{files,items:[{number:12,user,labels:[{name:'credit-pending'}]}]})).some(([a,p])=>a==='add'&&p.labels[0]==='credit-cleared'));
+});
+test('every action is pinned to one commit, the same in both workflows',()=>{
+  const used=['credit.yml','precheck.yml'].flatMap(name=>[...source(name).matchAll(/uses: (.+)/g)].map(m=>m[1]));
+  assert.equal(used.length,8);for(const use of used)assert.match(use,/^actions\/(checkout|github-script)@[0-9a-f]{40}  # v\d+\.\d+\.\d+$/);
+  assert.equal(new Set(used).size,2);
+});
+test('the line that names the checked repository is the one that the credit reads',()=>{
+  const written=source('precheck.yml').match(/body \+= '\\n\\n(Checked: )' \+ process\.env\.URL \+ '(, default branch)'/);assert(written);
+  const program=fs.readFileSync(path.join(__dirname,'../tools/reciprocity.py'),'utf8');
+  assert(program.includes('r"^'+written[1]+'https://github')&&program.includes(written[2]+'"'));
+});
+test('no workflow decides for the maintainer',()=>{
+  for(const name of ['credit.yml','precheck.yml'])for(const script of scripts(name))assert.doesNotMatch(script,/review-cleared|review-disqualified/);
+});
+test('a run in which GitHub did not answer about a review is shown as failed, after the rest is done',async()=>{
+  const files={'reviews.json':JSON.stringify({tell:[{number:5,text:'Short.',comments:0}],hold:[],decided:[],unread:[7,8]})},calls=await run(tell,{files});
+  assert.deepEqual(calls.map(([a])=>a),['comment','failed']);assert.match(calls[1][1],/#7, #8$/);
+});
+const missing=(...rows)=>({'reviews.json':JSON.stringify({tell:rows.map(([number,comments])=>({number,comments,text:'This review does not earn credit yet. The box "What you did not check" is empty. Edit this review to put it right. The check then runs again.'})),hold:[],decided:[],unread:[]})});
 test('a reviewer is told once what a review still needs',async()=>{
   const first=await run(tell,{files:missing([5,0])});assert.deepEqual(first.map(([a])=>a),['comment']);assert.equal(first[0][1].issue_number,5);
   const {body}=first[0][1];assert.match(body,/does not earn credit yet\. The box "What you did not check" is empty\. Edit this review to put it right\. The check then runs again\.$/);

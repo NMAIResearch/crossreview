@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Mark the result pending
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b  # v7.1.0
         with:
           script: |
             const issue_number = context.issue.number;
@@ -31,7 +31,7 @@ jobs:
                 await github.rest.issues.removeLabel({ ...context.repo, issue_number, name: label.name });
               }
             }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           persist-credentials: false
       - name: Find the repository URL
@@ -59,7 +59,7 @@ jobs:
           echo "code=$?" >> "$GITHUB_OUTPUT"
       - name: Report
         if: ${{ !cancelled() }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b  # v7.1.0
         env:
           URL: ${{ steps.url.outputs.url }}
           CODE: ${{ steps.check.outputs.code }}

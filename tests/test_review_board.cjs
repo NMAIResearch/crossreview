@@ -90,6 +90,20 @@ test('an unfinished review does not put a submission behind the others',async()=
   const {open}=await show({submission:[sub(1),sub(2)],review:[rev(20,'reader','1',{body:written({'Submission issue number':'1'})})]});
   assert.deepEqual(open.all('li').map(l=>l.textContent.match(/Work \d(?:No review posted yet)?/)[0]),['Work 1No review posted yet','Work 2No review posted yet']);
 });
+test('the owner of the repository counts neither as reviewer nor as reviewing',()=>{
+  const body='### Repository URL\n\nhttps://github.com/Reader/work\n\n### What it claims to do\n\nIt works.',own=[sub(1,{body})],from=(login,extra)=>rev(20,login,'1',extra);
+  assert.deepEqual(board.postedReviewers(own,[from('reader'),from('second')]).get(1),['second']);
+  assert.deepEqual(board.activeReviewers([{...own[0],number:12}],[notice('READER'),notice('second')]).get(12),['second']);
+});
+test('a review that waits for a maintainer is shown as waiting, and one that is ruled out is not shown',async()=>{
+  const wait='needs-maintainer-check',cleared='review-cleared',out='review-disqualified',card=async(...labels)=>{const {open,done}=await show({submission:[sub(1)],review:[rev(20,'reader','1',{labels:names('review',...labels)})]});return [open.textContent,done.textContent]};
+  for(const [labels,first,second] of [[[],/Reviewed by 1 person\./,/^Review by @reader.*Work 1$/],[[wait],/A posted review waits for a maintainer's check\. 0 reviewers/,/Work 1Waits for a maintainer's check\.$/],
+    [[wait,cleared],/Reviewed by 1 person\./,/Work 1$/],[[cleared],/Reviewed by 1 person\./,/Work 1$/],[[out],/No review posted yet\./,/^No reviews yet\.$/],[[wait,cleared,out],/No review posted yet\./,/^No reviews yet\.$/]]){
+    const [open,done]=await card(...labels);assert.match(open,first,labels.join(' '));assert.match(done,second,labels.join(' '));
+  }
+  const both=await show({submission:[sub(1),sub(2)],review:[rev(20,'reader','1',{labels:names('review',wait)}),rev(21,'second','1'),rev(22,'reader','2',{labels:names('review',wait)})]});
+  assert.deepEqual(both.open.all('li').map(l=>l.textContent.match(/Work \d(?:Reviewed by 1 person|A posted review waits)/)[0]),['Work 2A posted review waits','Work 1Reviewed by 1 person']);
+});
 test('reviews that cannot be loaded are not shown as none',async()=>{
   const {open,done}=await show({submission:[sub(9),sub(1)],refuse:'review'});
   assert.match(open.textContent,/Work 1Posted reviews unavailable\./);assert.doesNotMatch(open.textContent,/No review posted/);assert.match(done.textContent,/unavailable/);
@@ -113,8 +127,18 @@ test('a card has clear title text and links that fill in the number',async()=>{
   }
 });
 test('a review names its submission even when its own title is only the ready-made one',async()=>{
-  const {done}=await show({submission:[sub(1)],review:[rev(20,'reader','1'),rev(21,'second','5',{title:'[review] A close look'}),rev(22,'third','')]});
-  assert.deepEqual(done.all('li').map(l=>l.textContent),['Review by @readerReview of submission #1: Work 1','A close lookReview of submission #5','Review by @third']);
+  const {done}=await show({submission:[sub(1)],review:[rev(20,'reader','1'),rev(21,'second','5',{title:'[review] A close look'})]});
+  assert.deepEqual(done.all('li').map(l=>l.textContent),['Review by @readerReview of submission #1: Work 1','A close lookReview of submission #5']);
+});
+test('recent reviews are those that count or wait, as on the cards',async()=>{
+  const own='### Repository URL\n\nhttps://github.com/Owner/work\n\n### What it claims to do\n\nIt works.',stamp={...shared.boxes,'Supporting report':'ok'},hidden={...shared.boxes,'Supporting report':'<!-- aaaaaaaaaaaaaaaaaaaa -->'};
+  const review=[rev(20,'reader','1'),rev(21,'owner','1'),rev(22,'maker','1'),rev(23,'third',''),rev(24,'fourth','1',{body:written({...stamp,'Submission issue number':'1'})}),rev(25,'fifth','1',{body:written({...hidden,'Submission issue number':'1'})}),
+    rev(26,'sixth','1',{labels:names('review','review-disqualified')}),rev(27,'seventh','1',{labels:names('review','needs-maintainer-check')}),rev(28,'eighth','99'),
+    rev(29,'ninth','1',{labels:names('review','review-in-progress'),body:written({...shared.boxes,'Submission issue number':'1\n\n### Review focus (optional)\n\nThe tests'})}),rev(30,'tenth','1',{user:{login:'robot',type:'Bot'}})];
+  const {open,done}=await show({submission:[sub(1,{body:own})],review});
+  assert.deepEqual(done.all('li').map(l=>l.textContent.match(/@(\w+?)Review of/)[1]),['reader','seventh','eighth']);
+  assert.match(open.textContent,/Reviewed by 1 person\./);
+  assert.equal((await show({submission:[sub(1)],review:[rev(24,'fourth','1',{body:written({...stamp,'Submission issue number':'1'})})]})).done.textContent,'No reviews yet.');
 });
 test('a link to a submission in another repository is not a number',()=>{
   const body='### Submission issue number\n\nhttps://github.com/owner/project/issues/12';
@@ -154,6 +178,14 @@ test('the board counts as white space exactly what the pre-check counts, over ev
   const differs=[];
   for(let n=0;n<0x110000;n++)if((board.field('### Terms\n'+String.fromCodePoint(n),'Terms')==='')!==spaces.has(n))differs.push('U+'+n.toString(16));
   assert.deepEqual(differs,[]);assert(everywhere.length>spaces.size);
+});
+test('the board counts letters and digits as the credit does, over every character that both know',()=>{
+  // A newer Unicode has more letters, so characters that one of the two does not know yet are left out.
+  const known=python('[n for n in range(0x110000) if __import__("unicodedata").category(chr(n)) not in ("Cn","Cs")]',null),counted=new Set(python('[n for n in range(0x110000) if chr(n).isalnum()]',null));
+  const least=text=>board.postedReviewers([sub(1)],[rev(20,'reader','1',{body:written({...shared.boxes,'What you did not check':text})})]).get(1).length===1;
+  const differs=known.filter(n=>!/\p{Cn}/u.test(String.fromCodePoint(n))&&/[\p{L}\p{N}]/u.test(String.fromCodePoint(n))!==counted.has(n));
+  assert.deepEqual(differs.map(n=>'U+'+n.toString(16)),[]);assert(known.length>200000&&counted.size>100000);
+  assert.deepEqual([least('abcdefg'),least('abcdefg8'),least('a-b-c-d-e-f-g-'),least('\u{20000}'.repeat(7)),least('\u{20000}'.repeat(8))],[false,true,false,false,true]);
 });
 test('the line names the repository that the pre-check reads, and a harmless odd character takes no line away',()=>{
   const {boxes,bodies}=require('./address_cases.json'),mine='https://github.com/you/project',trap='https://github.com/other/thing',box=(address,c='',d=c)=>`### Repository URL${c}\n\n${address}\n\n### What it claims to do${d}\n\nIt works.\n\n`;

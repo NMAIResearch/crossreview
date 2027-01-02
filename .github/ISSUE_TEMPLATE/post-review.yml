@@ -1,5 +1,5 @@
 name: Post a review
-description: Review someone else's submission using the rubric. Each review you give earns one submission credit.
+description: Review someone else's submission using the rubric. Each review that counts earns one submission credit.
 title: "[review] #"
 labels: ["review"]
 body:
@@ -10,7 +10,7 @@ body:
     id: submission
     attributes:
       label: Submission issue number
-      description: The number of the submission you reviewed, for example 12, or a link to it. It cannot be your own.
+      description: The number of the submission you reviewed, for example 12, or a link to it. It cannot be your own submission or a project in your own repository.
     validations:
       required: true
   - type: textarea
@@ -43,6 +43,7 @@ body:
     id: unchecked
     attributes:
       label: What you did not check
+      description: Name at least one thing in a few words, such as "I did not run it".
     validations:
       required: true
   - type: input

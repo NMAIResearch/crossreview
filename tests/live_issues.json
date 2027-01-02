@@ -1,0 +1,16 @@
+{
+  "about": "The ten issues of the exchange as they stood on 1 January 2027, cut down to what the rules read. The reviewer is called reader, the day of that account is rounded, and of the review only the lengths of its boxes are kept.",
+  "accounts": {"reader": "2026-03-01T00:00:00Z"},
+  "issues": [
+    {"number": 1, "state": "open", "created_at": "2026-10-04T14:12:30Z", "closed_at": null, "user": {"login": "NMAIResearch", "type": "User"}, "labels": ["submission", "precheck-passed", "credit-cleared"], "repository": "https://github.com/NMAIResearch/plag-in"},
+    {"number": 2, "state": "closed", "created_at": "2026-12-04T01:40:19Z", "closed_at": "2026-12-04T22:51:28Z", "user": {"login": "reader", "type": "User"}, "labels": ["review-in-progress"]},
+    {"number": 3, "state": "open", "created_at": "2026-12-04T22:48:07Z", "closed_at": null, "user": {"login": "reader", "type": "User"}, "labels": ["review"], "submission": "1", "report_type": "Agent report", "letters": {"First pass, before reading the author's explanation": 631, "What you did not check": 309, "Supporting report": 10828}},
+    {"number": 4, "state": "open", "created_at": "2026-12-31T19:25:55Z", "closed_at": null, "user": {"login": "NMAIResearch", "type": "User"}, "labels": ["submission", "precheck-passed", "credit-cleared"], "repository": "https://github.com/NMAIResearch/agent-download-guard"},
+    {"number": 5, "state": "open", "created_at": "2026-12-31T21:12:44Z", "closed_at": null, "user": {"login": "NMAIResearch", "type": "User"}, "labels": ["submission", "precheck-passed", "credit-cleared"], "repository": "https://github.com/NMAIResearch/pdf-link-fixer"},
+    {"number": 6, "state": "open", "created_at": "2026-12-31T21:13:02Z", "closed_at": null, "user": {"login": "NMAIResearch", "type": "User"}, "labels": ["submission", "precheck-passed", "credit-cleared"], "repository": "https://github.com/NMAIResearch/turnstile-example"},
+    {"number": 7, "state": "open", "created_at": "2026-12-31T21:13:18Z", "closed_at": null, "user": {"login": "NMAIResearch", "type": "User"}, "labels": ["submission", "precheck-passed", "credit-cleared"], "repository": "https://github.com/NMAIResearch/checkpoint-compact-example"},
+    {"number": 8, "state": "open", "created_at": "2026-12-31T21:13:31Z", "closed_at": null, "user": {"login": "NMAIResearch", "type": "User"}, "labels": ["submission", "precheck-passed", "credit-cleared"], "repository": "https://github.com/NMAIResearch/fineweb-edu-threshold"},
+    {"number": 9, "state": "open", "created_at": "2026-12-31T21:13:44Z", "closed_at": null, "user": {"login": "NMAIResearch", "type": "User"}, "labels": ["submission", "precheck-passed", "credit-cleared"], "repository": "https://github.com/NMAIResearch/game-vault"},
+    {"number": 10, "state": "open", "created_at": "2026-12-31T21:13:58Z", "closed_at": null, "user": {"login": "NMAIResearch", "type": "User"}, "labels": ["submission", "precheck-passed", "credit-cleared"], "repository": "https://github.com/NMAIResearch/game-vault"}
+  ]
+}

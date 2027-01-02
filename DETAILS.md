@@ -26,16 +26,32 @@ An author's preference for a human report, agent report, or either guides review
 
 Both accompany claim verdicts, evidence, later amendments, and unchecked scope (submitted as text or a public redacted link). Crossreview does not verify report authorship, provenance fields, or linked content; review quality remains human judgement.
 
-**Review credit:** Your first submission needs no earlier review; each later submission needs a review of another author's submission. If there is no open submission by another author, or you have reviewed them all, you owe no review. A review clears your oldest submission that waits, or all of them if it leaves nothing for you to review. Open submissions that the board does not show yet count too; [GitHub lists them all](https://github.com/NMAIResearch/crossreview/issues?q=is%3Aissue+is%3Aopen+label%3Asubmission).
+**Review credit:** Your first submission needs no earlier review; each later submission needs a review of another author's submission. If no open submission by another author has passed the pre-check, or you have reviewed them all, you owe no review. A review clears your oldest submission that waits, or all of them if it leaves nothing for you to review. Open submissions that passed the pre-check count even while the board does not show them; [GitHub lists them all](https://github.com/NMAIResearch/crossreview/issues?q=is%3Aissue+is%3Aopen+label%3Asubmission+label%3Aprecheck-passed).
+
+A review earns credit if all of this is so:
+
+- The submission is somebody else's, and its repository does not belong to your own GitHub account. What counts is the repository that had passed the pre-check when you opened your review; a later change of the address makes no difference.
+- The submission has passed the pre-check at least once, and it was open when you opened your review. A review opened after the closing counts only if the author opens the submission again, even for a moment: GitHub keeps only the last time of closing. If the author closes it later, or it fails a later pre-check, you keep the credit.
+- It names a report type. The first pass and the supporting report each have at least 14 letters or digits, and "What you did not check" has at least 8. HTML comments are not counted, as GitHub does not show them. One short line is enough.
+
+Two kinds of review wait for a maintainer first, with the label `needs-maintainer-check`:
+
+- Your GitHub account was less than 14 days old when you opened the review.
+- You and the author have reviewed each other's work, and yours is the later review. The earlier one keeps its credit. The order is that of the issue numbers, and a review is never earlier than the submission it is about.
+
+A maintainer can put any other review on hold too. A comment says why yours waits, and there is nothing you need to do. The maintainer reads the review and sets one of two labels: with `review-cleared` it counts, and with `review-disqualified` it earns nothing but stays public.
+
+These rules stop easy tricks. They cannot show whether two accounts belong to two people.
 
 The credit is worked out anew each time, from the issues as they stand, in the order of their numbers. Your closed submissions count, and a review finished later counts from its own number, but never before the submission it is about. A new submission by somebody else does not take a place away from you. A submission can wait again:
 
 - if the review behind it is deleted, marked as in progress, or edited so that it no longer counts or names another submission;
+- if that review waits for a maintainer, or a maintainer rules it out;
 - if the submission you reviewed is deleted or loses its label;
-- if a closed submission by another author is reopened;
+- if an older submission by another author is reopened, or passes the pre-check only later;
 - if an older issue, your own included, becomes a submission later.
 
-Each GitHub account counts by itself. Duplicate reviews of one submission earn one credit (even across report types); an open Start a review notice earns none. The ledger checks links, recognised report type, and non-empty report (not an endorsement); if an open review does not count because something is missing, a comment explains what. The board shows counts of distinct reviewing accounts and open Start a review notices (a notice is declared activity, not proof work is underway; missing API data shows as unavailable).
+Each GitHub account counts by itself. Duplicate reviews of one submission earn one credit (even across report types); an open Start a review notice earns none. Credit is not an endorsement of the review. If an open review does not count, a comment explains why. The board shows counts of distinct accounts whose review counts, and open Start a review notices (a notice is declared activity, not proof work is underway; missing API data shows as unavailable).
 
 ## What the checks cover
 
