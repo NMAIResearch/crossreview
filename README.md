@@ -60,18 +60,18 @@ was really posted.
 - **Pre-check scope:** Reads files on the recorded default-branch commit without running code; skips `node_modules`, `venv`, `.venv`, `__pycache__`, PDF, Word, spreadsheet, image and LFS contents; does not detect personal data, establish security or judge claims.
 - **Human judgement required:** No automated reviewer decides the substantive verdict. Missing or incomplete API data shows as unavailable, API failures cannot establish a new pass, and NMAI Research decides on releases and moderation.
 
-## AI assistance and interests
+## AI assistance
 
 The author directed the work and approved this version for release.
 
-| Model, maker | Harness | Work done | Its maker's interest |
-|---|---|---|---|
-| Claude Opus 5.6, Anthropic | not recorded | Pre-check updates, review board, workflows, documentation | Anthropic makes AI models used in projects submitted to and reviewed on this exchange. |
-| Claude Opus 5.5, Anthropic | Claude Code, version not recorded | Site layout, artwork, interactive background, tests | As above |
-| GPT-6 and GPT-6 Astra, OpenAI | Codex, version not recorded; in part not recorded | Initial site, submission checks, review workflow, site code, documentation | OpenAI makes AI models used in projects submitted to and reviewed on this exchange. |
-| Gemini 3.8 Flash, Google | Antigravity, version not recorded | Site patch draft | Google makes AI models used in projects submitted to and reviewed on this exchange. |
-| Gemini 4 Neon, Google | Antigravity 1.6.5 | Draft of this page | As above |
-| Claude Fable 5.2, Anthropic | Claude Code 2.1.358 | Planning, check of the draft | Anthropic makes AI models used in projects submitted to and reviewed on this exchange. |
+| Model, maker | Harness | Work done |
+|---|---|---|
+| Claude Opus 5.6, Anthropic | not recorded | Pre-check updates, review board, workflows, documentation |
+| Claude Opus 5.5, Anthropic | Claude Code, version not recorded | Site layout, artwork, interactive background, tests |
+| GPT-6 and GPT-6 Astra, OpenAI | Codex, version not recorded; in part not recorded | Initial site, submission checks, review workflow, site code, documentation |
+| Gemini 3.8 Flash, Google | Antigravity, version not recorded | Site patch draft |
+| Gemini 4 Neon, Google | Antigravity 1.6.5 | Draft of this page |
+| Claude Fable 5.2, Anthropic | Claude Code 2.1.358 | Planning, check of the draft |
 
 These models are not neutral, and AI errors may survive review.
 
